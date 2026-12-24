@@ -216,3 +216,14 @@ The optional generic planner has no live timing or success-rate measurements yet
 ## Panel simplification
 
 After removing panel checkboxes, the offline suite passed 43 tests in 4.256 seconds. No live measurements or provider requests.
+
+## Planner latency and local commands
+
+Compared 96c1a8c with local routing enabled, five trials per command per version. The timer ran from final text submission to fake dispatch. Each mock planner call slept 100 ms and each simulated UI Automation lookup slept 10 ms. A 100 by 100 synthetic image and a stable control were used. Model call counts include the final completion check.
+
+| Command | Median before | Median after | Mock calls before → after |
+|---|---:|---:|---:|
+| scroll down | 109.30 ms | 0.03 ms | 10 → 0 |
+| click seven | 100.85 ms | 21.10 ms | 10 → 0 |
+
+All trials dispatched. These results measure routing overhead under artificial delays. They exclude speech, real Windows input and provider latency. No multi-step speedup was measured.

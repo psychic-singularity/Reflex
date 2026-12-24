@@ -57,13 +57,16 @@ def validate(data, size):
 
 async def next_action(client, model, key, goal, image, history):
     payload = {"goal": goal, "completed_actions": history}
+    config = {"responseMimeType": "application/json"}
+    if model == "gemini-3.1-flash-lite":
+        config["thinkingConfig"] = {"thinkingLevel": "minimal"}
     response = await client.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-        headers={"x-goog-api-key": key}, json={
+        headers={"x-goog-api-key": key}, timeout=8, json={
             "systemInstruction": {"parts": [{"text": PROMPT}]},
             "contents": [{"parts": [{"text": json.dumps(payload)}, {"inlineData": {
                 "mimeType": "image/jpeg", "data": await asyncio.to_thread(encode, image)}}]}],
-            "generationConfig": {"responseMimeType": "application/json"}})
+            "generationConfig": config})
     response.raise_for_status()
     parts = response.json()["candidates"][0]["content"]["parts"]
     return json.loads("".join(p.get("text", "") for p in parts if not p.get("thought")))
@@ -81,7 +84,7 @@ async def run_task(agent, version, goal, max_steps=20, budget=90):
 
     def report(status):
         if current() and agent.report:
-            agent.report(status, "planner", None)
+            agent.report(status, "planner", round((perf_counter() - started) * 1000))
 
     try:
         for step in range(max_steps):
@@ -135,6 +138,8 @@ async def run_task(agent, version, goal, max_steps=20, budget=90):
                 report("Focus changed • task stopped")
                 return
         report("Task step limit reached")
+    except TimeoutError:
+        report("Planner decision timed out")
     except asyncio.CancelledError:
         raise
     except Exception as error:

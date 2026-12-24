@@ -5,7 +5,7 @@ from time import perf_counter as now
 import apps
 import browser_actions
 import httpx
-from brain import local, unchanged, normalize_command
+from brain import fast_action, local, unchanged, normalize_command
 
 
 class Agent:
@@ -64,9 +64,14 @@ class Agent:
             if self.planner is not None:
                 from planner import run_task
                 await self.finalized.wait()
-                if version == self.version and not self.stop.is_set():
+                if version != self.version or self.stop.is_set():
+                    return
+                action = fast_action(text)
+                if action == ("skip",):
                     await run_task(self, version, text)
-                return
+                    return
+            else:
+                action = local(text)
             started = now()
             window = self.window
             if not immediate:
@@ -74,7 +79,6 @@ class Agent:
                     await asyncio.wait_for(self.finalized.wait(), timeout=0.15)
                 except TimeoutError:
                     pass
-            action = local(text)
             frame = target = None
             route = "local"
             if self.interpret and browser_actions.needs_interpretation(text, action):
@@ -94,7 +98,7 @@ class Agent:
                 frame = self.latest if stream else None
                 if frame is None:
                     frame = await self.desktop.capture()
-                if self.mode == "hybrid" and window:
+                if self.mode == "hybrid" and window and hasattr(self.desktop, "accessibility"):
                     route = "uia"
                     match = await self.desktop.accessibility.find(window, text, frame.size)
                     if match is not None:
@@ -107,6 +111,9 @@ class Agent:
                     return
                 if not window or window != self.desktop.focus():
                     action = ("skip",)
+                if action is None and self.planner is not None:
+                    await run_task(self, version, text)
+                    return
                 if action is None and self.locate is None:
                     action = ("skip",)
                 if action is None:

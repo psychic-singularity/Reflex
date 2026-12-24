@@ -26,6 +26,11 @@ def local(text):
     app = browser_request(cmd) or request(cmd)
     if app:
         return app
+    return direct(text)
+
+
+def direct(text):
+    cmd = text.lower().strip().rstrip(".!?")
     if cmd in ("scroll down", "scroll up"):
         return ("scroll", 4 if cmd.endswith("up") else -4)
     if cmd in ("go back", "press enter", "press tab", "press escape", "press backspace"):
@@ -37,6 +42,16 @@ def local(text):
     if re.match(r"^(click|select|tap)\s+\S", cmd):
         return None
     return ("skip",)
+
+
+def fast_action(text):
+    # Reserve likely compound or targeted typing instructions for the planner.
+    if re.search(r"\b(and|then|next|after|before|instead|actually|also|followed by)\b|[,;:]", text, re.I):
+        return ("skip",)
+    if text.lower().startswith("type ") and re.search(
+            r"\b(in|into|on|at|to|using|press|click|save|submit|send|open|without|except)\b", text, re.I):
+        return ("skip",)
+    return direct(text)
 
 
 def point(data, size):

@@ -63,3 +63,10 @@ Offline: python -m unittest discover -s tests passed 43 tests (3.304 seconds), i
 ## Panel simplification
 
 Removed all panel checkboxes at user request. Generic planning is always enabled in the panel. Preview and Start live buttons choose input behavior explicitly; Pause/F8/stop end listening. Removed unused app preloading and browser classification from the panel. Offline: 43 tests passed in 4.256 seconds; panel compiled. Live: not run; app was not launched or restarted.
+
+## Planner timeout diagnosis
+Reviewed current code after reported ReadTimeout and slow execution. Panel and CLI HTTP clients use a six-second read timeout, while the planner has an eight-second outer decision deadline. Every action and completion check makes a non-streaming screenshot request; the planner bypasses local/UIA fast paths and adds 250 ms after actions. No recent planner trace was available to attribute the reported incident to network versus provider latency. No code change, provider call or live check; tests not rerun for this read-only diagnosis.
+
+## Planner latency and local commands
+
+Restored direct commands and Windows accessibility lookup in planner sessions. Complex goals and unresolved clicks retain the generic feedback loop. Matched the HTTP timeout to the eight-second decision cap and enabled minimal thinking for the default model. Planner status now shows elapsed task milliseconds. All 47 offline tests passed. See BENCHMARKS.md for the simulated comparison. No live input, microphone or provider calls.

@@ -62,7 +62,7 @@ Edit the local `.env` file and restart Reflex after changes. Keep this file priv
 | “Open a new tab” / “Open Chrome and search for engineering internships” | Use a registered browser. A live search opens a tab and submits through the configured search provider. |
 | “Click on Home on Twitter” | Focus the intended page first. The site qualifier scopes the lookup to page content. It cannot verify a domain or switch tabs. |
 
-Reflex supports a limited command grammar and specific browser workflows. It cannot plan arbitrary multi-step requests. Windows, app language and accessibility support affect which names resolve.
+The panel handles simple typing, scrolling, supported keys and uniquely matched controls locally. Other goals can use the generic multi-step planner. Windows, app language and accessibility support affect which names resolve.
 
 ## Compare modes
 

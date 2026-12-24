@@ -62,3 +62,7 @@ Fix: optional generic screenshot planner with one validated action per observati
 ## Panel simplification
 
 Panel exposed implementation toggles as checkboxes and could leave generic planning disabled. Removed the checkbox settings and enabled the planner for every panel session. Explicit Preview and Start live buttons preserve input opt-in. Existing 43 offline tests pass; no new tests for the reversible UI change.
+
+## Planner latency and local commands
+
+The panel sent simple instructions through the entire cloud feedback loop. A six-second HTTP read timeout could also interrupt the eight-second planner budget. Reused direct parsing and revalidated UI Automation clicks, preserving the planner for compound goals and missing labels. Set the planner HTTP timeout to eight seconds. The original provider delay is unknown. Tests cover call counts, changed and ambiguous controls, preview and compound fallback.
