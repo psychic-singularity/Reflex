@@ -132,7 +132,7 @@ class Agent:
                     result = "App error " + type(error).__name__
                 if version != self.version or self.stop.is_set():
                     continue
-                valid = result.startswith(("Preview ", "Launch requested", "Close requested", "Calculation sent"))
+                valid = result.startswith(("Preview ", "Focused ", "Close requested", "Calculation sent"))
             elif valid and self.live:
                 self.desktop.send(action, window)
             if not valid and result is None:

@@ -97,16 +97,75 @@ def matches_title(title, name):
     return normalize(name) in (normalize(title), normalize(suffix))
 
 
-def foreground(desktop, handle, name, appid=None):
-    if not handle or desktop.focus() != handle:
+def matches_window(handle, name, appid):
+    if not handle:
         return False
     if appid:
         identity = window_app_id(handle)
         if identity:
-            return identity.casefold() == appid.casefold() and desktop.focus() == handle
+            return identity.casefold() == appid.casefold()
     buf = ctypes.create_unicode_buffer(512)
     ctypes.windll.user32.GetWindowTextW(handle, buf, len(buf))
-    return desktop.focus() == handle and matches_title(buf.value, name)
+    return matches_title(buf.value, name)
+
+
+def foreground(desktop, handle, name, appid=None):
+    return matches_window(handle, name, appid) and desktop.focus() == handle
+
+
+def find_window(name, appid):
+    """First matching visible top-level window, in desktop stacking order."""
+    user = ctypes.windll.user32
+    found = []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
+    def visit(hwnd, _):
+        if user.IsWindowVisible(hwnd) and user.GetWindowTextLengthW(hwnd):
+            cloaked = ctypes.c_ulong()
+            ctypes.windll.dwmapi.DwmGetWindowAttribute(
+                ctypes.c_void_p(hwnd), 14, ctypes.byref(cloaked), ctypes.sizeof(cloaked))
+            if not cloaked.value and matches_window(hwnd, name, appid):
+                found.append(hwnd)
+                return False
+        return True
+
+    user.EnumWindows(visit, 0)
+    return found[0] if found else None
+
+
+def request_focus(hwnd):
+    user = ctypes.windll.user32
+    if user.IsIconic(hwnd):
+        user.ShowWindowAsync(hwnd, 9)  # SW_RESTORE
+    user.SetForegroundWindow(hwnd)
+
+
+async def activate(desktop, name, appid, current, timeout=6):
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    launched = False
+    attempts = 0
+    while current() and loop.time() < deadline:
+        hwnd = await asyncio.to_thread(find_window, name, appid)
+        if not current():
+            break
+        if not hwnd:
+            if not launched:
+                os.startfile("shell:AppsFolder\\" + appid)
+                launched = True
+        elif desktop.focus() == hwnd and not ctypes.windll.user32.IsIconic(hwnd):
+            await asyncio.sleep(.12)
+            if current() and foreground(desktop, hwnd, name, appid):
+                return hwnd
+        elif attempts < 4:
+            request_focus(hwnd)
+            if desktop.focus() != hwnd:
+                await desktop.accessibility.focus_window(hwnd, current)
+            attempts += 1
+        else:
+            break
+        await asyncio.sleep(.08 if not hwnd else .15)
+    return None
 
 
 async def perform(desktop, action, window, live, current):
@@ -126,20 +185,21 @@ async def perform(desktop, action, window, live, current):
         return "Close requested"
     if not live:
         return "Preview " + action[0]
-    if action[0] == "open" or not foreground(desktop, window, name, appid):
-        os.startfile("shell:AppsFolder\\" + appid)
+    target = await activate(desktop, name, appid, current)
+    if not target:
+        return "Could not focus " + name
     if action[0] == "open":
-        return "Launch requested"
+        return "Focused " + name
     # Wait for the requested app. Never type into the previous foreground window.
     for _ in range(50):
         if not current():
             return "Cancelled"
-        target = desktop.focus()
-        if target and foreground(desktop, target, name, appid):
-            size = (ctypes.windll.user32.GetSystemMetrics(0), ctypes.windll.user32.GetSystemMetrics(1))
-            match = await desktop.accessibility.find(target, "click " + action[2][0], size)
-            if match and desktop.owns_point(target, *match.center):
-                break
+        if not foreground(desktop, target, name, appid):
+            return "Focus changed"
+        size = (ctypes.windll.user32.GetSystemMetrics(0), ctypes.windll.user32.GetSystemMetrics(1))
+        match = await desktop.accessibility.find(target, "click " + action[2][0], size)
+        if match and desktop.owns_point(target, *match.center):
+            break
         await asyncio.sleep(.08)
     else:
         return "Visible numeric keypad required"

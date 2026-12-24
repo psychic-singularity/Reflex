@@ -55,3 +55,14 @@ Both actions were verified by reading the Calculator result and the local page t
 The clock starts at the last word end reported by Deepgram relative to stream start. It excludes speaking time and is approximate. The first stage includes endpointing, transport and transcription. The second includes remaining validation and OS dispatch. Planning may overlap speech. Confirmation was polled after stream shutdown, so these observation times are upper bounds, not screen redraw measurements. This two-command smoke test does not establish a reliable sub-second rate.
 
 To reproduce on English Windows, open a fresh Calculator showing zero and open benchmarks/voice.html as a standalone Edge app. In PowerShell find their decimal MainWindowHandle values via Get-Process. From the repository root set $env:PYTHONPATH='.' and run the virtual environment Python with benchmarks/live_voice.py followed by the Calculator and Edge handles in that order. This is a live input test. Press Start for each target, speak only at the green prompt and use F8 to exit. The harness uses application-specific verification only for these two fixtures. The agent uses no application-specific rules.
+
+## Window activation smoke test
+Finalized text commands through the hybrid executor, warm app inventory, one run per condition. Time includes foreground verification. These are not microphone measurements.
+
+| App | New window | Minimized restore |
+|---|---:|---:|
+| Calculator | 704 ms | 368 ms |
+| Paint | 618 ms | 319 ms |
+| Character Map | 580 ms | 300 ms |
+
+All six foreground handles matched when sampled again 400 ms later. Returning to the existing Calculator after the other apps took 1066 ms and preserved the window handle. Earlier Win32-only attempts failed, prompting the UI Automation fallback.

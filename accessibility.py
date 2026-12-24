@@ -43,7 +43,7 @@ class Accessibility:
         self.worker = ThreadPoolExecutor(max_workers=1, initializer=comtypes.CoInitialize)
         self.client = None
 
-    def _find(self, window, text, size):
+    def _connect(self):
         if self.client is None:
             u = GetModule("UIAutomationCore.dll")
             self.client = CreateObject(u.CUIAutomation, interface=u.IUIAutomation)
@@ -53,6 +53,23 @@ class Accessibility:
                           u.UIA_RadioButtonControlTypeId, u.UIA_MenuItemControlTypeId,
                           u.UIA_TabItemControlTypeId, u.UIA_ListItemControlTypeId,
                           u.UIA_ComboBoxControlTypeId}
+
+    async def focus_window(self, hwnd, current):
+        def focus():
+            self._connect()
+            window = self.client.ElementFromHandle(hwnd)
+            if current():
+                window.SetFocus()
+
+        try:
+            work = asyncio.get_running_loop().run_in_executor(self.worker, focus)
+            await asyncio.wait_for(work, timeout=.6)
+        except Exception:
+            # Activation is verified independently by the foreground handle.
+            return
+
+    def _find(self, window, text, size):
+        self._connect()
         api, u = self.client, self.u
         root = api.ElementFromHandle(window)
         conditions = [api.CreatePropertyConditionEx(u.UIA_NamePropertyId, name,

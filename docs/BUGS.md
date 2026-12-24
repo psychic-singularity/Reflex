@@ -32,3 +32,6 @@ The original parser accepted click, keyboard and scroll commands but rejected la
 
 ## Document titles and spoken names
 Exact window titles excluded document windows such as Untitled - Paint. Check the foreground process app identity first and use the complete title or its final app-name segment only when identity is unavailable. Reject ambiguous aliases and mismatched foreground apps. Added regression cases for title boundaries, spacing and duplicate name endings. Title fallback cannot prove identity.
+
+## App flashed in the taskbar
+Shell launch returned before the requested window became active. Plain SetForegroundWindow also failed during reproduction. Added window lookup, restore, UI Automation SetFocus fallback and bounded foreground verification. Regression tests cover reuse, refusal and cancellation. Windows may still deny activation.

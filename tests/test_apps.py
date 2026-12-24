@@ -43,3 +43,35 @@ class AppCommands(unittest.IsolatedAsyncioTestCase):
         entries.append({"Name": "Other Browser", "AppID": "C"})
         self.assertIsNone(resolve("browser", entries))
         self.assertIsNone(resolve("brow", entries))
+
+    async def test_restore_without_relaunch(self):
+        from unittest.mock import AsyncMock, Mock
+        from apps import activate
+        desktop = Mock()
+        desktop.focus.side_effect = [1, 1, 2]
+        desktop.accessibility.focus_window = AsyncMock()
+        with patch("apps.find_window", return_value=2), patch("apps.request_focus") as focus, \
+             patch("apps.foreground", return_value=True), patch("apps.os.startfile") as launch, \
+             patch("apps.ctypes.windll.user32.IsIconic", return_value=False):
+            self.assertEqual(await activate(desktop, "Example", "A", lambda: True), 2)
+            focus.assert_called_once_with(2)
+            desktop.accessibility.focus_window.assert_awaited_once()
+            launch.assert_not_called()
+
+    async def test_denied_focus_is_not_success(self):
+        from unittest.mock import AsyncMock, Mock
+        from apps import activate
+        desktop = Mock()
+        desktop.focus.return_value = 1
+        desktop.accessibility.focus_window = AsyncMock()
+        with patch("apps.find_window", return_value=2), patch("apps.request_focus"), \
+             patch("apps.os.startfile") as launch:
+            self.assertIsNone(await activate(desktop, "Example", "A", lambda: True))
+            launch.assert_not_called()
+
+    async def test_cancel_during_window_search(self):
+        from unittest.mock import Mock
+        from apps import activate
+        with patch("apps.find_window", return_value=None), patch("apps.os.startfile") as launch:
+            self.assertIsNone(await activate(Mock(), "Example", "A", Mock(side_effect=[True,False])))
+            launch.assert_not_called()
