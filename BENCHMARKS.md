@@ -1,5 +1,7 @@
 # Reflex benchmark results
 
+This page preserves the original 75-trial run. See the [separate paced rerun and paired comparison](BENCHMARKS-PACED.md).
+
 **Hybrid reached a 772 ms median on correct clicks. Sequential completed the most click tasks.** The sub-second result was concentrated in controls with accessible names. Vision-only targeting and spoken corrections were less reliable.
 
 [75 trial rows](benchmarks/trials.csv) · [Offline audit](benchmarks/report.py) · [Runner](benchmarks/run75.py) · [Windows fixture](benchmarks/fixture.py)

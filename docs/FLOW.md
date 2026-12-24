@@ -13,3 +13,4 @@ Before closing, match the foreground app identity or use a bounded window-title 
 Open and arithmetic requests reuse, restore or launch the app, then verify foreground focus. Cancellation or failed activation prevents follow-up input.
 Browser requests take precedence over generic launch requests. Resolve the registered browser, activate it if specified, verify its process and open a tab. For searches, verify the focused search field before typing and again before submission.
 The benchmark replays recorded speech events in rotating mode order. A separate Windows fixture verifies the selected control and can relocate it between planning and validation. Rejected plans and API failures remain in the output.
+The optional paced runner checks original inputs, waits between trials according to prior request count, calls the unchanged trial routine and checkpoints the results separately.

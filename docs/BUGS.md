@@ -46,3 +46,4 @@ Provider selection caveat: the four named FreeAI model IDs and all automatic rou
 FreeAI returned HTTP 400 model_not_free when explicitly requesting the previously served model ID. Treat served IDs and selectable catalog IDs as separate fields.
 OpenRouter screening observed 22 HTTP 429s, eight 503s and eight streams that timed out after HTTP 200. The probe scores only complete JSON answers and preserves failures. Tests cover pinning, free endpoint discovery and rate-limit handling.
 An earlier start of the paced run failed authentication. The seven diagnostic rows were archived outside both scored runs. The replacement key passed a vision preflight before a fresh 75-row run. Offline checks now flag changed ordering, missed cooldowns or insufficient backoff.
+The paced run still had ten five-second timeouts and two rejected late plans. Four of the timeouts involved hybrid color-only targets. Zero HTTP 429s in this run does not establish a general fix for throttling.

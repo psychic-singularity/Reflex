@@ -29,3 +29,4 @@ The local parser extracts an optional browser name and search text before genera
 
 A scoped page click searches within the active document and separates UI labels from spoken qualifiers. The qualifier does not prove site identity. Accessibility lookups have a 450 ms budget. A model timeout cannot dispatch a click.
 The separate benchmark adapter replays timed Deepgram events, captures a dedicated native controls window and checks the resulting state after a local click message. It substitutes window-local focus and input for global OS dispatch. See BENCHMARKS.md for the exact measurement boundary.
+The paced benchmark wrapper schedules complete trials and leaves draft cancellation, speech timing and model execution within each trial unchanged. Its offline comparison checks trial identity and cooldowns.

@@ -4,6 +4,8 @@ Windows voice control for the primary display. One instruction per utterance. Th
 
 ## Measured performance
 
+In the [paced rerun](BENCHMARKS-PACED.md), concurrent completed 19/20 required clicks, sequential 16/20 and hybrid 15/20. Hybrid achieved 10/20 under one second. Both runs used the same recorded speech events. [Paced data](benchmarks/trials-paced.csv) · [Compare both runs](benchmarks/compare.py)
+
 In [75 controlled trials](BENCHMARKS.md), hybrid completed all ten labelled-control clicks in 750–804 ms. Across all 20 required clicks it completed 13, compared with 17 sequential and 14 concurrent. Its 772 ms median is for correct clicks only. The benchmark replays timed speech events and measures verified Windows control activation.
 
 [Trial data](benchmarks/trials.csv) · [Recompute offline](benchmarks/report.py)

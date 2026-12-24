@@ -40,3 +40,4 @@ FreeAI screening complete. Seven routes, 56 image requests, one reported backend
 Checked three direct DeepSeek IDs through FreeAI. All were rejected before inference. No provider change or benchmark restart.
 Pinned OpenRouter screening complete. Five free vision IDs, 40 attempts, two usable results. All 30 offline tests passed. No agent change or 75-trial rerun.
 Paced rerun started after verifying the replacement Gemini key on an isolated image. All 75 scheduled rows matched the original model, order and speech offsets. Added an offline paired audit and a separate chart output. The original CSV and SVG remain unchanged.
+Completed all 75 paced trials and verified all 75 pairs. Correct clicks rose from 44 to 50 of 60, rate-limited trials fell from 12 to zero, and timeouts rose from 8 to 10. Original files unchanged. See BENCHMARKS-PACED.md.
