@@ -2,6 +2,12 @@
 
 Windows voice control for the primary display. One instruction per utterance. This prototype uses generic screen pixels, mouse and keyboard events. It has no application profiles.
 
+## Measured performance
+
+In [75 controlled trials](BENCHMARKS.md), hybrid completed all ten labelled-control clicks in 750–804 ms. Across all 20 required clicks it completed 13, compared with 17 sequential and 14 concurrent. Its 772 ms median is for correct clicks only. The benchmark replays timed speech events and measures verified Windows control activation.
+
+[Trial data](benchmarks/trials.csv) · [Recompute offline](benchmarks/report.py)
+
 ## Setup in PowerShell
 ```powershell
 python -m venv .venv

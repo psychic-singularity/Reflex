@@ -1,12 +1,85 @@
-# Benchmark protocol
+# Reflex benchmark results
 
-No live results yet. Offline tests verify behavior only.
+**Hybrid reached a 772 ms median on correct clicks. Sequential completed the most click tasks.** The sub-second result was concentrated in controls with accessible names. Vision-only targeting and spoken corrections were less reliable.
 
-Use the same primary display resolution, app state, microphone recording, model and prompt. Alternate sequential and concurrent order and reset the screen before each run. Record cold starts separately. Run five repetitions each of a calculator button, browser search field, editor text area, corrected click and moved target. Test local commands separately. Observe idle Gemini calls over 60 seconds.
+[75 trial rows](benchmarks/trials.csv) · [Offline audit](benchmarks/report.py) · [Runner](benchmarks/run75.py) · [Windows fixture](benchmarks/fixture.py)
 
-Record speech end, first dispatch, expected and actual target, correctness, rejection, request count and failures. For replay use the annotated last voiced sample relative to playback start. The CLI estimated_ms uses Deepgram word offsets and includes dispatch overhead. Preview and one-shot timings are diagnostics only.
+## December 25 · 75 paired trials
 
-Report median and P95 for correct dispatches, correct under one second divided by all actionable trials, wrong clicks, timeouts and safe refusals separately. Show raw trial counts. Never score a rejection as a zero-latency click. Evaluate moved-target rejection separately. Keep audio and sensitive captures private.
+| Mode | Correct clicks | Correct under 1 s | Median | Mean | P95 | Moved targets rejected | Gemini attempts |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Sequential | 17/20 | 0/20 | 1,904 ms | 2,106 ms | 3,636 ms | 4/5 | 25 |
+| Concurrent | 14/20 | 0/20 | 1,850 ms | 1,990 ms | 3,412 ms | 1/5 | 30 |
+| Hybrid | 13/20 | 10/20 | 772 ms | 953 ms | 1,673 ms | 5/5 | 12 |
+
+![Correct click latency distribution by mode, with a one-second reference line](benchmarks/latency.svg)
+
+### What changed
+
+- **Same model, different scheduling.** Concurrent beat sequential in 9 of 13 matched trials where both clicked correctly. The median paired saving was 302 ms. Across all successful clicks the medians differed by just 54 ms. Speculation started five additional requests. This run does not establish a reliable sub-second vision path.
+- **Native targeting.** Hybrid was faster in all 12 matched successes against sequential, with a median paired saving of 1,187.5 ms. Against concurrent it won 9 of 10 matched successes, saving a median 788 ms. Hybrid started 60% fewer Gemini requests than concurrent. This is a routing benefit, not a speedup of the model itself.
+- **Reliability.** Hybrid's ten labelled and motion clicks all succeeded in 750–804 ms. Only three of its ten color and correction clicks succeeded. The headline median excludes misses, so it overstates the experience of an arbitrary request. Sequential completed 85% of required clicks, concurrent 70% and hybrid 65%.
+- **Safety.** No wrong clicks were observed. Of the 15 movement trials, 10 had an identified target and rejected it after relocation. Five produced no actionable plan because of rate limits or timeouts. Those five are inconclusive, not successful safety checks.
+
+### Correct clicks by task
+
+| Scenario | Sequential | Concurrent | Hybrid |
+|---|---:|---:|---:|
+| Label | 5/5 | 4/5 | 5/5 |
+| Motion | 5/5 | 4/5 | 5/5 |
+| Color | 4/5 | 3/5 | 1/5 |
+| Correction | 3/5 | 3/5 | 2/5 |
+
+### Failure accounting across all 25 trials per mode
+
+| Mode | HTTP 429 trials | Timeouts | Other rejected click | Wrong clicks |
+|---|---:|---:|---:|---:|
+| Sequential | 3 | 1 | 0 | 0 |
+| Concurrent | 7 | 3 | 0 | 0 |
+| Hybrid | 2 | 4 | 1 | 0 |
+
+Thirteen requests in twelve trials returned HTTP 429. One hybrid correction produced a late plan that failed validation. The live API was shared across the interleaved modes, so throttling and network variation can affect more than one mode. The next experiment should pace requests and repeat with more speakers before generalizing.
+
+## How to read the results
+
+Each mode gets **20 trials that require a click** and **5 trials that require withholding one**. Median, mean and nearest-rank P95 include only verified correct clicks. The under-one-second rate uses all 20 required clicks, including failures. A deadline, API error or refusal is never counted as a fast action. The small sample makes P95 close to the maximum.
+
+| Scenario | Spoken command | Criterion |
+|---|---|---|
+| Label | Click seven | Activate 7 |
+| Motion | Click seven | Activate 7 as an unrelated header changes at 10 Hz |
+| Color | Click the blue button | Activate the unlabelled blue control using vision |
+| Correction | Click seven, actually click eight | Activate only 8 |
+| Moved | Click seven | Withhold a previously correct plan when controls move before validation |
+
+### What ran
+
+- **Code and environment.** Windows, Python 3.12.9, Pillow 12.3.0, agent revision `9e2e7d2`, harness `8a3a4c1`. All modes use the same Gemini 3.1 Flash-Lite prompt, minimal thinking and JPEG pipeline. One HTTP client is shared. The executable agent files were frozen for scoring.
+- **Voice.** One speaker recorded three commands locally. Before scoring, a first take of “Click seven” was heard as “lake seven” and replaced. Unrelated commands were excluded. Deepgram Nova-3 received each selected clip five times at real-time speed in 50 ms PCM blocks with 250 ms endpointing. The 15 event traces include interim revisions and finalization delays. Each block reuses its “Click seven” trace across label, motion and moved trials. These are 75 agent executions, not 75 independent utterances.
+- **Timing.** The runner skips initial silence before the first event and preserves all event offsets relative to Deepgram’s last-word end estimate. The clock stops when the Windows control changes its checked state. This includes speech-service delay, planning, validation and window-local dispatch. It excludes process startup, the initial speech connection, acoustic annotation and screen redraw. It does not measure global pointer movement.
+- **Isolation.** A separate 720 × 320 native Windows window contains three push-style controls with positions rotated each block. Only that window is captured. The adapter treats it as focused and sends a window-local click message to the control at the predicted coordinates. It checks actual state changes. It does not click other apps or test focus stealing. UI Automation uses the real accessibility tree.
+- **Mode order.** Each scenario runs five blocks, rotating which mode goes first by scenario and block. Sequential waits for final speech and a complete model reply. Concurrent streams a draft on stable partials. Hybrid also tries UI Automation first. Model responses and network conditions are live. No scored trial is retried.
+- **Movement.** The harness moves controls immediately after the first complete click plan, before execution. This specifically probes stale-plan validation. A correct pre-move target and rejection are both required. No plan means no credit. Image change, identity and plan-age checks can overlap, so a rejection cannot identify the exact guard responsible.
+- **Costs and errors.** The CSV counts started vision calls, including interrupted drafts and timeouts. These are not billed token counts. An HTTP error can leave the route column at its initial value. Use the provider and attempts columns for request accounting. A cancelled request may already have incurred a charge.
+
+### Reproduce
+
+From the repository root after [setup](README.md), audit the published rows offline with `.\.venv\Scripts\python.exe benchmarks\report.py`. The chart is generated with `.\.venv\Scripts\python.exe benchmarks\chart.py`. Neither command needs a key.
+
+For a new collection, use a clean checkout with an empty ignored `runs/` directory. Record only the displayed commands. Deepgram receives the recordings and Gemini receives the test-window images and command text. Both services may charge for use.
+
+```powershell
+.\.venv\Scripts\python.exe -m benchmarks.record
+.\.venv\Scripts\python.exe -m benchmarks.traces
+.\.venv\Scripts\python.exe -m benchmarks.run75
+.\.venv\Scripts\python.exe benchmarks\report.py runs\paired-results.csv
+```
+
+The harness resumes an interrupted CSV in schedule order. Keep the same voice traces and settings when resuming. The private microphone recordings and provider transcripts are excluded from Git. The public CSV is sufficient to recompute the statistics, but another speaker and network will produce different results.
+
+---
+
+# Earlier development checks (outside the 75 trials)
 
 ## December 24 — live provider smoke tests
 
@@ -22,9 +95,6 @@ Both keys worked. The default microphone streamed real speech to Deepgram. Gemin
 
 The paired frozen tests ran simultaneously with simulated focus. Model times were 1968 ms and 2595 ms respectively. Their speech-end estimates include about 726 ms before the model calls. The guard measures plan age, so total time can exceed three seconds even for an accepted preview. Fresh replay times exclude speech recognition. One earlier Edge replay timed out. Calculator attempts also stopped on focus mismatch and a changed image before a verified crop was available. No under-one-second outcome was observed. These are diagnostics, not a controlled comparison or measured dispatch latency.
 
-## Hybrid comparison pending
-Repeat paired trials with --mode sequential, --mode concurrent and --mode hybrid. Separate uia matches from vision fallbacks and local keyboard commands. Record route, plan_ms, estimated_ms, rejection status and change in cumulative calls. Earlier smoke results predate hybrid mode. No new latency measurements are available.
-
 ## December 24 — hybrid preview comparison
 
 These are real Windows previews from a finalized text command to the end of validation. The agent ran with live input disabled and observation active. The first call per application includes UI Automation initialization. No microphone delay or input dispatch is included.
@@ -39,7 +109,7 @@ For each numeric app the mode order was hybrid, concurrent, concurrent, hybrid, 
 
 Across Edge and Calculator the median of six successful hybrid previews was 67 ms versus 2108 ms for three successful concurrent vision previews, a 96.8% reduction in these sample medians. Completion was 6/6 versus 3/6. The unequal samples and small trial count limit generalization. Local routing bypasses the model, so this is not a same-model concurrency speedup. Including Notepad gives a 96 ms median for nine hybrid previews.
 
-Two 20-second Calculator microphone windows produced no matching command. No voice-to-preview or voice-to-dispatch latency was measured. The full sequential comparison remains outstanding.
+Two 20-second Calculator microphone windows produced no matching command. No voice-to-preview or voice-to-dispatch latency was measured.
 
 ## December 24 — live hybrid clicks with microphone
 

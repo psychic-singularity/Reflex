@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="475" viewBox="0 0 1000 475">
+<title>Time to verified correct clicks in 60 actionable trials</title>
+<rect width="1000" height="475" rx="16" fill="#f6f8fa"/>
+<g font-family="Segoe UI, sans-serif" fill="#162a40">
+<text x="34" y="43" fill="#162a40" font-size="27" font-weight="650">Time from speech end to verified click</text>
+<text x="34" y="71" fill="#162a40" font-size="16" font-weight="400">Each dot is one correct click. Vertical marks show medians. 20 actionable trials per mode.</text>
+<path d="M175.0,123 L175.0,371" stroke="#d8e0e7" stroke-width="1"/>
+<text x="167.0" y="398" fill="#162a40" font-size="14" font-weight="400">0 s</text>
+<path d="M312.5,123 L312.5,371" stroke="#be5354" stroke-width="2"/>
+<text x="304.5" y="398" fill="#162a40" font-size="14" font-weight="400">1 s</text>
+<path d="M450.0,123 L450.0,371" stroke="#d8e0e7" stroke-width="1"/>
+<text x="442.0" y="398" fill="#162a40" font-size="14" font-weight="400">2 s</text>
+<path d="M587.5,123 L587.5,371" stroke="#d8e0e7" stroke-width="1"/>
+<text x="579.5" y="398" fill="#162a40" font-size="14" font-weight="400">3 s</text>
+<path d="M725.0,123 L725.0,371" stroke="#d8e0e7" stroke-width="1"/>
+<text x="717.0" y="398" fill="#162a40" font-size="14" font-weight="400">4 s</text>
+<text x="287.5" y="111" fill="#a23a38" font-size="14" font-weight="650">Target</text>
+<text x="764" y="111" fill="#162a40" font-size="14" font-weight="650">Median</text>
+<text x="894" y="111" fill="#162a40" font-size="14" font-weight="650">Correct</text>
+<text x="34" y="168" fill="#475c75" font-size="17" font-weight="650">Sequential</text>
+<path d="M175,162 L725,162" stroke="#d8e0e7" stroke-width="1"/>
+<circle cx="379.4625" cy="162" r="5" fill="#475c75"><title>1487 ms</title></circle>
+<circle cx="383.5875" cy="152" r="5" fill="#475c75"><title>1517 ms</title></circle>
+<circle cx="386.2" cy="172" r="5" fill="#475c75"><title>1536 ms</title></circle>
+<circle cx="391.425" cy="162" r="5" fill="#475c75"><title>1574 ms</title></circle>
+<circle cx="406.0" cy="162" r="5" fill="#475c75"><title>1680 ms</title></circle>
+<circle cx="409.4375" cy="152" r="5" fill="#475c75"><title>1705 ms</title></circle>
+<circle cx="424.0125" cy="162" r="5" fill="#475c75"><title>1811 ms</title></circle>
+<circle cx="434.875" cy="162" r="5" fill="#475c75"><title>1890 ms</title></circle>
+<circle cx="436.8" cy="152" r="5" fill="#475c75"><title>1904 ms</title></circle>
+<circle cx="438.45" cy="172" r="5" fill="#475c75"><title>1916 ms</title></circle>
+<circle cx="440.65" cy="142" r="5" fill="#475c75"><title>1932 ms</title></circle>
+<circle cx="452.6125" cy="162" r="5" fill="#475c75"><title>2019 ms</title></circle>
+<circle cx="455.225" cy="152" r="5" fill="#475c75"><title>2038 ms</title></circle>
+<circle cx="503.4875" cy="162" r="5" fill="#475c75"><title>2389 ms</title></circle>
+<circle cx="618.4375" cy="162" r="5" fill="#475c75"><title>3225 ms</title></circle>
+<circle cx="662.4375" cy="162" r="5" fill="#475c75"><title>3545 ms</title></circle>
+<circle cx="674.95" cy="162" r="5" fill="#475c75"><title>3636 ms</title></circle>
+<path d="M436.8,129 L436.8,195" stroke="#132c45" stroke-width="2"/>
+<text x="764" y="168" fill="#162a40" font-size="17" font-weight="650">1,904 ms</text>
+<text x="894" y="168" fill="#162a40" font-size="17" font-weight="650">17 / 20</text>
+<text x="34" y="252" fill="#345bb9" font-size="17" font-weight="650">Concurrent</text>
+<path d="M175,246 L725,246" stroke="#d8e0e7" stroke-width="1"/>
+<circle cx="330.1" cy="246" r="5" fill="#345bb9"><title>1128 ms</title></circle>
+<circle cx="360.35" cy="246" r="5" fill="#345bb9"><title>1348 ms</title></circle>
+<circle cx="364.6125" cy="236" r="5" fill="#345bb9"><title>1379 ms</title></circle>
+<circle cx="367.9125" cy="256" r="5" fill="#345bb9"><title>1403 ms</title></circle>
+<circle cx="387.575" cy="246" r="5" fill="#345bb9"><title>1546 ms</title></circle>
+<circle cx="399.5375" cy="246" r="5" fill="#345bb9"><title>1633 ms</title></circle>
+<circle cx="414.8" cy="246" r="5" fill="#345bb9"><title>1744 ms</title></circle>
+<circle cx="443.95" cy="246" r="5" fill="#345bb9"><title>1956 ms</title></circle>
+<circle cx="477.775" cy="246" r="5" fill="#345bb9"><title>2202 ms</title></circle>
+<circle cx="482.8625" cy="236" r="5" fill="#345bb9"><title>2239 ms</title></circle>
+<circle cx="504.8625" cy="246" r="5" fill="#345bb9"><title>2399 ms</title></circle>
+<circle cx="522.6" cy="246" r="5" fill="#345bb9"><title>2528 ms</title></circle>
+<circle cx="580.35" cy="246" r="5" fill="#345bb9"><title>2948 ms</title></circle>
+<circle cx="644.15" cy="246" r="5" fill="#345bb9"><title>3412 ms</title></circle>
+<path d="M429.375,213 L429.375,279" stroke="#132c45" stroke-width="2"/>
+<text x="764" y="252" fill="#162a40" font-size="17" font-weight="650">1,850 ms</text>
+<text x="894" y="252" fill="#162a40" font-size="17" font-weight="650">14 / 20</text>
+<text x="34" y="336" fill="#07836c" font-size="17" font-weight="650">Hybrid</text>
+<path d="M175,330 L725,330" stroke="#d8e0e7" stroke-width="1"/>
+<circle cx="278.125" cy="330" r="5" fill="#07836c"><title>750 ms</title></circle>
+<circle cx="280.6" cy="320" r="5" fill="#07836c"><title>768 ms</title></circle>
+<circle cx="280.7375" cy="340" r="5" fill="#07836c"><title>769 ms</title></circle>
+<circle cx="280.875" cy="310" r="5" fill="#07836c"><title>770 ms</title></circle>
+<circle cx="281.0125" cy="350" r="5" fill="#07836c"><title>771 ms</title></circle>
+<circle cx="281.15" cy="300" r="5" fill="#07836c"><title>772 ms</title></circle>
+<circle cx="281.15" cy="360" r="5" fill="#07836c"><title>772 ms</title></circle>
+<circle cx="282.25" cy="360" r="5" fill="#07836c"><title>780 ms</title></circle>
+<circle cx="284.8625" cy="360" r="5" fill="#07836c"><title>799 ms</title></circle>
+<circle cx="285.55" cy="360" r="5" fill="#07836c"><title>804 ms</title></circle>
+<circle cx="374.7875" cy="330" r="5" fill="#07836c"><title>1453 ms</title></circle>
+<circle cx="382.9" cy="320" r="5" fill="#07836c"><title>1512 ms</title></circle>
+<circle cx="405.0375" cy="330" r="5" fill="#07836c"><title>1673 ms</title></circle>
+<path d="M281.15,297 L281.15,363" stroke="#132c45" stroke-width="2"/>
+<text x="764" y="336" fill="#162a40" font-size="17" font-weight="650">772 ms</text>
+<text x="894" y="336" fill="#162a40" font-size="17" font-weight="650">13 / 20</text>
+<text x="34" y="447" fill="#162a40" font-size="15" font-weight="400">Timed speech replay  /  Windows test controls  /  15 moved-target trials scored separately</text>
+</g></svg>

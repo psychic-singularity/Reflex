@@ -35,3 +35,4 @@ Added compound browser commands, optional constrained language classification an
 
 ## December 25 — frozen agent evaluation
 Agent frozen at 9e2e7d2. The separate benchmark adds a local microphone recorder, timed Deepgram event capture, a native control fixture, and a rotating 75-trial schedule. The fixture and 24 existing unit tests passed preflight. Three approved command clips were streamed five times each and all 15 traces were collected before scoring. Trial CSV is append-only during the run. Audio, speech events and raw console logs remain ignored.
+Completed and audited 75 trials with the agent frozen. All 25 paired groups have matching speech times. Hybrid produced 10 correct sub-second clicks out of 20 required. Sequential had the most correct clicks at 17. Measured results and the earlier smoke tests are separated in BENCHMARKS.md.
