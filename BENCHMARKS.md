@@ -172,3 +172,21 @@ The authenticated model catalog exposed no direct DeepSeek ID. Three synthetic i
 | deepseek-v4-pro | Corrected instruction | 270 ms |
 
 FreeAI suggested auto/coding:free. This is an automatic route and does not guarantee the model reported in earlier requests.
+
+## OpenRouter free vision screening · separate from the 75 trials
+
+[40 measurements](benchmarks/openrouter.csv) · [Probe](benchmarks/openrouter_probe.py) · [Provider routing](https://openrouter.ai/docs/guides/routing/provider-selection)
+
+Five explicit free image-to-text IDs each received the same eight synthetic tasks as FreeAI. Each request specified one provider through provider.only with allow_fallbacks false. No auto model was used. This removes automatic model selection but still includes OpenRouter transport and provider queuing. The timer runs from request start through parsing the first complete JSON object and stream closure, with a 12-second cutoff. Requests started at least 3.3 seconds apart, with no retries. The payload requested temperature zero, reasoning off and 256 maximum tokens. No microphone or screen capture was used.
+
+| Exact requested ID | Provider pin | Correct / attempted | Other outcomes |
+|---|---|---:|---|
+| particle-ai/particle-1:free | particle-ai/fp8 | 2/8 | 6 HTTP 429 |
+| nvidia/nemotron-3.5-super-vl:free | nvidia | 0/8 | 8 HTTP 503 |
+| nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free | nvidia | 0/8 | 8 timeouts after HTTP 200 |
+| google/gemma-4-26b-a4b-it:free | google-ai-studio | 0/8 | 8 HTTP 429 |
+| google/gemma-4-31b-it:free | google-ai-studio | 0/8 | 8 HTTP 429 |
+
+Both usable replies identified Particle AI and the exact requested model. Both located the blue control correctly, in 587 and 1719 ms. The two-response median was 1153 ms. Only 1/40 requests returned a correct result within one second. No other task produced a usable reply. Accuracy on labels, corrections and missing targets remains unknown. Errors and timeouts measure availability, not wrong predictions. This run provides no evidence for switching the main benchmark to a free OpenRouter endpoint.
+
+Run python -m benchmarks.openrouter_probe from the repository root with OPENROUTER_API_KEY in .env and an unused runs/openrouter-screen.csv path. The available free catalog and endpoint availability may change.

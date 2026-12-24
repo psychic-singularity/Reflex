@@ -38,3 +38,4 @@ Agent frozen at 9e2e7d2. The separate benchmark adds a local microphone recorder
 Completed and audited 75 trials with the agent frozen. All 25 paired groups have matching speech times. Hybrid produced 10 correct sub-second clicks out of 20 required. Sequential had the most correct clicks at 17. Measured results and the earlier smoke tests are separated in BENCHMARKS.md.
 FreeAI screening complete. Seven routes, 56 image requests, one reported backend. All 27 offline tests passed. The original benchmark and paused rerun are unchanged.
 Checked three direct DeepSeek IDs through FreeAI. All were rejected before inference. No provider change or benchmark restart.
+Pinned OpenRouter screening complete. Five free vision IDs, 40 attempts, two usable results. All 30 offline tests passed. No agent change or 75-trial rerun.
