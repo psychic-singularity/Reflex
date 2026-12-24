@@ -1,0 +1,25 @@
+# Debugging log
+
+## Setup — package host lookup failed
+The initial restricted installation could not resolve the package host. Installed through approved network access in the Desktop virtual environment. pip check passed.
+
+## One-shot CLI completion race
+Code review found that clearing the pending event precedes the fresh screenshot check. A fixed wait could end the CLI before slow validation finished. Replaced the delay with a completion event set after validation and dispatch. The moved-target and preview tests await this event.
+
+## Open risks
+- Similar-looking controls can survive the patch comparison. Test with a moving window and a partially covered button.
+- Endpointing can split a late correction into a separate instruction. Replay corrections at several pause lengths.
+- Screen capture rate and model accuracy are unverified on the live desktop. Measure before tuning.
+
+## Live preview findings
+- Windows Calculator returned a black window image through ImageGrab window capture. Verified a bounded foreground keypad crop instead. The diagnostic runner refused upload on focus or pixel mismatch. Generic window capture remains unresolved.
+- Slow model responses triggered the three-second plan expiry twice. One Edge request timed out. Preserve the guard. Separate end-of-speech delay and inference time before optimizing.
+- The standard agent captures the full primary display. These tests used isolated images and never sent existing Notepad content to Gemini.
+
+## Planning delay found during code review
+A final transcript identical to an interim draft could wait for the remaining 150 ms debounce. The planner now waits for the finalization event or the timeout, whichever comes first. Regression testing is pending user authorization. The slow remote model remains a separate issue.
+
+## Hybrid preview observations
+- The Edge accessibility tree initially had no matching digit while in the background. Foreground activation exposed the controls. Verify focus before measuring.
+- One vision comparison returned HTTP 503 and one timed out. One crop failed the privacy check and was withheld. Keep failures in the denominator.
+- No matching transcript arrived during two live microphone windows. This does not isolate a microphone or provider fault. Check speech availability with the user present before drawing conclusions.

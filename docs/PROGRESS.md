@@ -1,0 +1,22 @@
+# Progress
+
+## December 24 — Desktop prototype
+- Initialized Git in Desktop/scogoAI_assignment. Created an isolated Python 3.12 environment. Git ignores local credentials and raw runs.
+- Implemented sequential and concurrent modes, interim speech planning, screenshot grounding, local commands, focus checks and preview.
+- Dependency check, CLI help and eight offline tests passed. Tests use fake input and a mocked model stream.
+- Next verify live providers in preview, then try disposable content in three applications. Check DPI scaling, correction timing, target accuracy and capture rate before collecting benchmarks.
+- Remaining deliverables include real benchmark data, walkthrough video, challenges DOCX, resume PDF and GitHub publication.
+
+## December 24 — live preview
+Deepgram recognized "click seven" and Gemini correctly grounded the request in a test window, browser and calculator crops. See BENCHMARKS.md for live versus replay distinctions. No real clicks. Notepad restored previous content and was excluded. Temporary broad screenshots removed. Next isolate time to first model response, compare warm requests and evaluate local accessibility grounding without changing the model baseline.
+
+## December 24 — hybrid implementation, untested
+Added Windows UI Automation via comtypes, foreground name matching, duplicate rejection and pre-dispatch revalidation. Hybrid is the default. Kept the sequential and concurrent modes for comparison. Final transcripts now release the speculative delay early. Added route and plan_ms to JSON output. Installed comtypes in the Desktop environment.
+
+Testing deferred at user request. Previous results apply only to the earlier implementation. Next check preview routing, ambiguity, changed controls, timeouts, cancellation and vision fallback before enabling input.
+
+## December 24 — hybrid preview results
+Eight offline tests passed. All nine text-driven hybrid previews landed on the expected controls in Edge, Calculator and Notepad. No real input was sent. See BENCHMARKS.md for the timings and failed vision trials. Live speech timing remains unverified after two silent or unmatched listening windows. Next coordinate the microphone test with the speaker and measure end-to-end latency.
+
+## Version control
+Started local Git history on main with separate implementation and documentation checkpoints. Keep future milestones in focused commits.

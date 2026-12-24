@@ -1,0 +1,37 @@
+# Reflex
+
+Windows voice control for the primary display. One instruction per utterance. This prototype uses generic screen pixels, mouse and keyboard events. It has no application profiles.
+
+## Setup in PowerShell
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+Use Python 3.12. Add GEMINI_API_KEY from [Google AI Studio](https://aistudio.google.com/apikey) and DEEPGRAM_API_KEY from [Deepgram](https://console.deepgram.com/) to .env. Restart after edits.
+
+## Choosing a mode
+
+Hybrid is the default. It looks up exact accessible names in the foreground window, ignoring case. A spoken digit can match the numeral or its English name. A unique match avoids a Gemini call for that plan. Duplicate controls are rejected. Missing names, slow providers and unsupported controls can still trigger screenshot uploads. Use only non-sensitive windows.
+
+- --mode hybrid uses local controls, then vision if needed.
+- --mode concurrent uses streaming vision for all visual requests.
+- --mode sequential waits for final speech and a full model response.
+
+The JSON output includes route (local, uia or vision), plan_ms and cumulative Gemini calls. Plan time can overlap speech and excludes execution. A preview is not a measured click.
+
+## Preview before enabling input
+```powershell
+.\.venv\Scripts\python.exe main.py --mode sequential --command "scroll down"
+.\.venv\Scripts\python.exe main.py --command "click the search field"
+.\.venv\Scripts\python.exe main.py
+```
+Switch focus to your target during the three-second delay. Preview suppresses input only. Voice mode continuously sends microphone audio to Deepgram. Click, tap and select requests can send the entire primary display to Gemini, including on interim speech. Close private content. API usage can incur charges.
+
+After checking preview coordinates, run `.\.venv\Scripts\python.exe main.py --live` on disposable content only. Hold F8 to exit or say "stop". Ctrl+C also works in the console.
+Try "click the blank text area", "type hello world", "press enter", "scroll down" or "go back". Pause between instructions. Scrolling affects the area under the pointer. Typing supports printable ASCII on a US keyboard.
+
+This is experimental. Wrong clicks, accidental submissions and recognition errors remain possible. There is no confirmation dialog. Keep the target foreground and unobstructed. A rejected action requires a fresh instruction.
+
+See [target](TARGET.md), [flow](docs/FLOW.md), [architecture](ARCHITECTURE.md), [benchmarks](BENCHMARKS.md), [progress](docs/PROGRESS.md) and [bugs](docs/BUGS.md).

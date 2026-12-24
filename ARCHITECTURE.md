@@ -1,0 +1,21 @@
+# Architecture
+
+main.py provides Windows focus, screen capture and OS input. The agent receives these as a desktop object so offline tests can substitute an in-memory screen.
+
+- Observation takes a screenshot in a worker thread at a target interval of 33 ms. One reference holds the latest image. Inference retains its own reference for comparison. No screenshot FIFO.
+- speech.py streams 16 kHz mono PCM in 50 ms blocks to Deepgram. A bounded queue fails closed on audio loss. Finalized segments are joined with interim text until speech_final.
+- agent.py versions each changed instruction. Concurrent and hybrid modes wait up to 150 ms for a stable partial. Final speech releases the wait early. A revised transcript cancels the task and invalidates its result. Cancellation cannot recover provider charges. Final speech gates dispatch.
+- brain.py handles a limited command grammar locally. For a visual request it sends a resized JPEG via a reused HTTP client to Gemini and consumes the first complete JSON object. Only normalized integer coordinates are accepted.
+- Execution uses one pending action slot. After recapture it checks the version, foreground window, stop signal, plan age and mean absolute RGB change in a 64 by 48 pixel patch. Each channel must average less than 8. These thresholds are provisional. Similar-looking replacements and unrelated windows under the target can evade the heuristic.
+
+Sequential mode waits for final speech before capture and waits for the entire model response. All modes share prompts, validation, input dispatch and local commands. Speech ingestion and stop detection remain responsive in both.
+
+## Windows accessibility
+
+Hybrid mode uses comtypes to query Windows UI Automation on a dedicated worker. An exact case-insensitive name filter runs inside the foreground subtree. The only speech normalization beyond command prefixes is the Unicode mapping between single digits and their English names. No application profiles or fixed target coordinates are used.
+
+A unique visible, enabled control yields its runtime ID and bounding rectangle. Ambiguous or invalid matches stop the action. No matching control, a provider error or a lookup exceeding 250 ms allows the normal visual path. The timeout bounds waiting, while an in-flight COM call can finish later.
+
+Before dispatch the executor repeats the lookup in parallel with capture. It requires identical identity and bounds, a point belonging to the foreground window and the usual image and intent checks. A failed recheck rejects the action. UI Automation supplies coordinates only. It never invokes a control directly.
+
+This path avoids model inference for matched labels but cannot determine whether an action is safe from its name alone. Preview remains the default. The 250 ms budget is provisional.
