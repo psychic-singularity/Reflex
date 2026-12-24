@@ -1,63 +1,91 @@
 # Reflex
 
-Windows voice control for the primary display. One instruction per utterance. This prototype uses generic screen pixels, mouse and keyboard events. It has no application profiles.
+A Windows voice agent that listens while it watches the primary display. Say **“Click seven”** and Reflex can ask Windows for the button’s location. Say **“Click the blue button”** and, if no accessible name matches, it can ask Gemini to locate the target in a screenshot. The same pipeline works across apps without stored coordinates.
 
-## Measured performance
+[Walkthrough](docs/DEMO.md) · [Architecture](ARCHITECTURE.md) · [Benchmarks](BENCHMARKS.md) · [Challenges and solutions (Word)](docs/CHALLENGES.docx)
 
-In the [paced rerun](BENCHMARKS-PACED.md), concurrent completed 19/20 required clicks, sequential 16/20 and hybrid 15/20. Hybrid achieved 10/20 under one second. Both runs used the same recorded speech events. [Paced data](benchmarks/trials-paced.csv) · [Compare both runs](benchmarks/compare.py)
+## Did it beat one second?
 
-In [75 controlled trials](BENCHMARKS.md), hybrid completed all ten labelled-control clicks in 750–804 ms. Across all 20 required clicks it completed 13, compared with 17 sequential and 14 concurrent. Its 772 ms median is for correct clicks only. The benchmark replays timed speech events and measures verified Windows control activation.
+**Yes for all ten labelled controls in the paced run.** Hybrid activated them in 735–816 ms without a Gemini request. It missed five other clicks. Concurrent completed the most tasks overall.
 
-[Trial data](benchmarks/trials.csv) · [Recompute offline](benchmarks/report.py)
+| Mode | Correct clicks | Under 1 second | Median on correct clicks | Gemini requests | Moved targets rejected |
+|---|---:|---:|---:|---:|---:|
+| Sequential | 16/20 | 0/20 | 1,646 ms | 25 | 4/5 |
+| Concurrent | **19/20** | 0/20 | 1,607 ms | 30 | 4/5 |
+| Hybrid | 15/20 | **10/20** | **785 ms** | **12** | **5/5** |
 
-## Setup in PowerShell
+Each mode faced the same five scenarios five times. The clock ran from estimated speech end to verified activation in a controlled Windows window. Both runs replayed timed Deepgram events from three recordings and used live Gemini requests. These results describe one speaker and one test window. They do not predict arbitrary desktop performance.
+
+[Original 75 trials](BENCHMARKS.md) · [Paced 75 trials and paired analysis](BENCHMARKS-PACED.md) · [Paced CSV](benchmarks/trials-paced.csv)
+
+![Paced results showing latency for successful control activations](benchmarks/latency-paced.svg)
+
+## Run a preview in PowerShell
+
+Use Windows with Python 3.12, Tkinter and a primary display. Open PowerShell in the repository root. This first check needs no key or microphone and sends no input.
+
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+.\.venv\Scripts\python.exe main.py --command "scroll down"
 ```
-Use Python 3.12. Add GEMINI_API_KEY from [Google AI Studio](https://aistudio.google.com/apikey) and DEEPGRAM_API_KEY from [Deepgram](https://console.deepgram.com/) to .env. Restart after edits.
 
-## Choosing a mode
+During the three-second delay, focus a normal window. Look for `"status": "preview"` and `"route": "local"` in the console.
 
-Hybrid is the default. It looks up exact accessible names in the foreground window, ignoring case. A spoken digit can match the numeral or its English name. A unique match avoids a Gemini call for that plan. Duplicate controls are rejected. Missing names, slow providers and unsupported controls can still trigger screenshot uploads. Use only non-sensitive windows.
+### Add voice and optional vision
 
-- --mode hybrid uses local controls, then vision if needed.
-- --mode concurrent uses streaming vision for all visual requests.
-- --mode sequential waits for final speech and a full model response.
+Edit the local `.env` file and restart Reflex after changes. Keep this file private.
 
-The JSON output includes route (local, uia or vision), plan_ms and cumulative Gemini calls. Plan time can overlap speech and excludes execution. A preview is not a measured click.
+| Setting | Purpose |
+|---|---|
+| `DEEPGRAM_API_KEY` | [Deepgram](https://console.deepgram.com/) streams speech from the default microphone. Allow microphone access for desktop apps. |
+| `GEMINI_API_KEY` | Optional [Google AI Studio](https://aistudio.google.com/apikey) key for screenshot targeting and some browser phrases. |
+| `GEMINI_MODEL` | Defaults to `gemini-3.1-flash-lite`, the model used in both runs. |
 
-## Preview before enabling input
+**Privacy and input.** While listening, audio goes to Deepgram. With Gemini enabled, a request can include the full primary display and command text, even during preview or an unfinished sentence. Services may charge for usage. Close sensitive content first. Live actions can type, submit searches or close windows without a confirmation dialog.
+
+1. Double-click **Start Reflex.cmd**. The Hybrid panel opens paused. Leave **Live clicks and typing** and **Gemini fallback** unchecked.
+2. Press **Start**, focus a visible target and wait for **Listening**. Say “Click seven” with a labelled keypad in view. Check the transcript and route. The panel should preview the action without clicking.
+3. Pause before changing settings. Enable **Live clicks and typing** only on disposable content. Restart listening and refocus the target. Move the panel clear of the control.
+4. Speak one instruction at a time. Wait for the result before continuing. Press **F8**, click **Pause** or say **“stop”** to end listening.
+
+## What to try
+
+| Say | Expected behavior and limits |
+|---|---|
+| “Open Calculator” / “Close Calculator” | Looks up installed Start menu apps. Open restores or launches and checks focus. Close requires a matching foreground app. |
+| “Find eight plus seven using Calculator” | Clears the current expression and sends a short arithmetic expression to a matching app with a numeric keypad. |
+| “Type hello world” / “Press enter” | Focus a blank editor first. Typing accepts up to 200 printable ASCII characters with a US keyboard layout. |
+| “Scroll down” / “Go back” | Place the pointer over the intended scroll area. Back sends a keyboard shortcut. |
+| “Open a new tab” / “Open Chrome and search for engineering internships” | Use a registered browser. A live search opens a tab and submits through the configured search provider. |
+| “Click on Home on Twitter” | Focus the intended page first. The site qualifier scopes the lookup to page content. It cannot verify a domain or switch tabs. |
+
+Reflex supports a limited command grammar and specific browser workflows. It cannot plan arbitrary multi-step requests. Windows, app language and accessibility support affect which names resolve.
+
+## Compare modes
+
+The console accepts `--mode sequential`, `--mode concurrent` or `--mode hybrid` (default). Add `--live` only to enable real input. The console uses configured Gemini credentials automatically. The panel requires its fallback checkbox.
+
 ```powershell
-.\.venv\Scripts\python.exe main.py --mode sequential --command "scroll down"
-.\.venv\Scripts\python.exe main.py --command "click the search field"
-.\.venv\Scripts\python.exe main.py
+.\.venv\Scripts\python.exe main.py --mode sequential --command "click seven"
+.\.venv\Scripts\python.exe main.py --mode concurrent --command "click seven"
+.\.venv\Scripts\python.exe main.py --mode hybrid --command "click seven"
 ```
-Switch focus to your target during the three-second delay. Preview suppresses input only. Voice mode continuously sends microphone audio to Deepgram. Click, tap and select requests can send the entire primary display to Gemini, including on interim speech. Close private content. API usage can incur charges.
 
-After checking preview coordinates, run `.\.venv\Scripts\python.exe main.py --live` on disposable content only. Hold F8 to exit or say "stop". Ctrl+C also works in the console.
-Try "click the blank text area", "type hello world", "press enter", "scroll down" or "go back". Pause between instructions. Scrolling affects the area under the pointer. Typing supports printable ASCII on a US keyboard.
+Omit `--command` for voice. Typed commands skip speech recognition. The console reports the route, cumulative call counter, planning time and estimated elapsed time. A preview cannot verify a click. For comparable measurements, audit the published trials offline.
 
-This is experimental. Wrong clicks, accidental submissions and recognition errors remain possible. There is no confirmation dialog. Keep the target foreground and unobstructed. A rejected action requires a fresh instruction.
+```powershell
+.\.venv\Scripts\python.exe -m benchmarks.compare
+.\.venv\Scripts\python.exe benchmarks/report.py benchmarks/trials-paced.csv
+```
 
-See [target](TARGET.md), [flow](docs/FLOW.md), [architecture](ARCHITECTURE.md), [benchmarks](BENCHMARKS.md), [progress](docs/PROGRESS.md) and [bugs](docs/BUGS.md).
+## If a command fails
 
-## Interactive cross-app testing
-On Windows double-click Start Reflex.cmd after setup. The floating controller starts paused. Check Live clicks and typing for real input or leave it unchecked for preview. Press Start, focus the target on the primary monitor and wait for Listening. Speak one command at a time. F8, Pause or saying stop ends the session. Close the window to quit.
+- **Unsupported phrase** — Check what the panel heard and try a single command from the table.
+- **No safe unique target** — Check the visible label and focus. Duplicate matches are rejected. For an unlabelled control, consider enabling vision on a clean screen.
+- **Could not focus** — Windows may refuse activation. Bring the window forward and issue a fresh command.
+- **Timed out** or **Target changed or expired** — Check connectivity, keep the target still and repeat only after verifying the current screen.
 
-Audio goes to Deepgram while listening. The optional Gemini fallback can send full primary-display screenshots and speech text for unresolved visual commands, including speculative requests. Keep it off for local UI Automation targeting. Avoid sensitive content and destructive commands. Move the panel away from the target. The readout gives the action status, route and estimated milliseconds since the last spoken word.
-
-## Application commands
-Try “Open Calculator”, “Find eight plus seven using Calculator”, then “Close Calculator”. Wait for each action to finish. Enable live input for all three. No Gemini key is needed for these phrases. The panel shows the latest transcript locally.
-
-Opening prefers exact Start menu names, then accepts unique spacing variants or whole-word endings such as “Edge” for “Microsoft Edge”. Close requires the named app in the foreground. Reflex checks its Windows app identity when available, otherwise the complete title or final app name in a document title. It sends a normal close request. Calculation supports short integer expressions with +, -, * and /, including spoken single digits. It requires a visible numeric keypad in a matching foreground app and uses US keyboard shortcuts. It clears the current expression first. Arbitrary multi-step instructions are unsupported.
-Open reuses a matching window on the current desktop, restores it when minimized, or launches the app when none is found. Wait for Focused before speaking the next command. If Windows denies activation, Reflex reports Could not focus and stops that command.
-
-## Browser commands
-Use “Open a new tab” in a focused browser, “Open a new tab in Brave”, “Open Chrome and search for engineering internships”, or “Look up train schedules in Edge”. These examples use registered Windows browser clients. Search opens a new tab and uses the browser’s configured search provider. Live mode actually submits the query. Use preview first.
-
-“Click on Home on Twitter” targets the visible Home control inside the active web document. Focus the intended site first. Page qualifiers are descriptive context only. Reflex does not locate a different tab or verify a domain from a spoken brand. If accessibility lookup fails, the optional Gemini fallback may receive the primary screen.
-
-Common browser phrases work locally. Enabling Gemini fallback also permits sending unsupported browser-related phrases as text for classification after speech finalization. Only tab and search intents with transcript-derived arguments pass validation. Arbitrary sequences and general web browsing are outside this prototype.
+See [runtime flow](docs/FLOW.md), [known issues and fixes](docs/BUGS.md), [development history](docs/PROGRESS.md) and [project goals](TARGET.md).

@@ -1,16 +1,39 @@
-# Runtime flow
+# From speech to one action
 
-1. Start in preview unless --live is explicitly selected. Hybrid is the default mode.
-2. Observe the primary display in hybrid and concurrent modes. Accept speech or one typed command.
-3. Replace obsolete plans on transcript revisions. Stop cancels dispatch. A stable partial may start planning after 150 ms. A final transcript releases the wait immediately.
-4. Handle keyboard and scrolling requests locally. For labelled clicks in hybrid mode, ask Windows for a unique visible control in the foreground window. Reject ambiguous matches.
-5. Use Gemini for visual requests without an accessibility match. Sequential mode waits for the final transcript and full response.
-6. Wait for final speech before dispatch. Recheck accessibility identity and bounds in parallel with screen capture for UIA clicks. Check window ownership, pixels, focus, age and intent. Reject stale actions.
-7. Preview or send one action. Log the route, planning duration, cumulative Gemini calls and estimated latency.
-The optional panel starts paused. Start opens speech streaming. Pause, F8 or stop cancels the session. With Gemini disabled an unmatched visual target is skipped.
-Open, close and arithmetic requests use the local apps route. Only finalized commands may launch or close windows or enter expressions. The panel displays the latest transcript locally.
-Before closing, match the foreground app identity or use a bounded window-title fallback when the identity is unavailable. A close request never force-terminates a process.
-Open and arithmetic requests reuse, restore or launch the app, then verify foreground focus. Cancellation or failed activation prevents follow-up input.
-Browser requests take precedence over generic launch requests. Resolve the registered browser, activate it if specified, verify its process and open a tab. For searches, verify the focused search field before typing and again before submission.
-The benchmark replays recorded speech events in rotating mode order. A separate Windows fixture verifies the selected control and can relocate it between planning and validation. Rejected plans and API failures remain in the output.
-The optional paced runner checks original inputs, waits between trials according to prior request count, calls the unchanged trial routine and checkpoints the results separately.
+The [architecture](../ARCHITECTURE.md) describes the implementation. This example follows **“Click seven”** through Hybrid with the panel listening.
+
+```mermaid
+flowchart TD
+    S[Microphone] --> D[Deepgram transcript updates]
+    D --> V[Version the instruction]
+    V --> P[Plan after stable partial or final speech]
+    P --> L{Local command?}
+    L -->|Yes| G
+    L -->|Click| U{Windows UI Automation}
+    U -->|One usable match| C[Control centre and identity]
+    U -->|Ambiguous or unsafe| X[Skip]
+    U -->|Unavailable or no match| F{Gemini enabled?}
+    F -->|No| X
+    F -->|Yes| M[Ask Gemini for coordinates]
+    O[Continuous capture] --> B[Latest frame only]
+    B --> M
+    B --> C
+    C --> G[Wait for final speech]
+    M --> G
+    G --> R{Still current and valid?}
+    R -->|No| X
+    R -->|Yes| E[Preview or dispatch]
+```
+
+1. **Listen and observe.** The microphone streams to Deepgram. Capture replaces the last screen image independently. An idle screen generates no vision requests.
+2. **Plan.** A stable partial can start work after 150 ms. An earlier final transcript ends the wait. A changed transcript invalidates the old plan, even if its HTTP request already started.
+3. **Locate.** For “Click seven”, Windows can expose a control named “7”. One valid match supplies coordinates without a Gemini request. A missing label can lead to screenshot targeting. Duplicate matches stop the click.
+4. **Validate.** Wait for final speech. Check instruction version, stop state, age, focus and a fresh patch around the point. For Windows targets, also confirm identity, bounds and window ownership. A moved button should fail this check.
+5. **Act once.** Preview reports the plan. Live mode sends input. For launch or search workflows, the handler checks activation and cancellation between steps. After a rejection, speak a fresh command.
+6. **Stop.** Pause, F8 or “stop” ends the panel session. Start creates a fresh agent.
+
+## Other paths
+
+- **Sequential** waits for final speech, captures on demand and reads a full vision response. **Concurrent** starts from the latest available image and can consume the first complete streamed answer. Both bypass the Hybrid control lookup.
+- Browser parsing precedes generic app lookup. A recognized search uses the registered browser and checks the address field before submission. Optional text classification waits for final speech.
+- The [benchmark](../BENCHMARKS.md) replaces microphone input with timed events and global dispatch with verified window-local clicks. Pacing adds waiting time between trials only.

@@ -1,5 +1,20 @@
 # Reflex benchmark results
 
+## Two runs, 150 executions
+
+Each run contains 60 required clicks and 15 moved targets. Both use the same recorded speech events and frozen agent. The second run adds a cooldown of five seconds per started vision request between trials, with a longer backoff for rate limiting. Waiting between trials is outside the latency measurement.
+
+| Run | Correct clicks | Under 1 s | Moved targets rejected | Trials with HTTP 429 | Timeouts | Wrong clicks |
+|---|---:|---:|---:|---:|---:|---:|
+| [Original](benchmarks/trials.csv) | 44/60 | 10/60 | 10/15 | 12 | 8 | 0 |
+| [Paced](benchmarks/trials-paced.csv) | 50/60 | 10/60 | 13/15 | 0 | 10 | 0 |
+
+**What changed?** Concurrent completed 19/20 clicks in the paced run. Hybrid completed 15/20, with all ten labelled clicks under one second. Its four colour timeouts and one late correction account for all five misses. The trials do not isolate the cause of those timeouts. Hybrid began 12 Gemini requests compared with 30 for Concurrent, a 60% reduction in request starts. Billing was not measured.
+
+**What did concurrency alone buy?** On the 15 paced clicks both methods completed, Concurrent beat Sequential seven times and was 94 ms slower at the median of paired differences. The main observed speed benefit came from resolving accessible controls locally. See the [full paired analysis](BENCHMARKS-PACED.md).
+
+## Original run
+
 This page preserves the original 75-trial run. See the [separate paced rerun and paired comparison](BENCHMARKS-PACED.md).
 
 **Hybrid reached a 772 ms median on correct clicks. Sequential completed the most click tasks.** The sub-second result was concentrated in controls with accessible names. Vision-only targeting and spoken corrections were less reliable.

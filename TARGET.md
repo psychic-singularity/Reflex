@@ -18,3 +18,11 @@ Submit by December 25 at 18:00 IST. Freeze features by 11:30 and reserve the las
 
 ## Hybrid implementation milestone
 The vision smoke tests exceeded the latency target. Windows UI Automation is now implemented for labelled targets. Measure correct sub-second actions separately for UIA and visual fallback. Keep acceptance boxes open until verified.
+
+## Delivery checklist
+
+- [x] Document setup, runtime decisions, known limits and both controlled runs.
+- [x] Verify the offline test suite, audit paired data and review the challenges DOCX.
+- [ ] Record the [walkthrough](docs/DEMO.md), upload it and link it from the README.
+- [ ] Publish the reviewed repository to GitHub without local credentials or raw recordings.
+- [ ] Check both links as a reviewer, attach the challenges DOCX and updated resume PDF, and submit by 18:00 IST.

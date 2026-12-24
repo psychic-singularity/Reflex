@@ -33,6 +33,10 @@ The original parser accepted click, keyboard and scroll commands but rejected la
 ## Document titles and spoken names
 Exact window titles excluded document windows such as Untitled - Paint. Check the foreground process app identity first and use the complete title or its final app-name segment only when identity is unavailable. Reject ambiguous aliases and mismatched foreground apps. Added regression cases for title boundaries, spacing and duplicate name endings. Title fallback cannot prove identity.
 
+## UI Automation timing discrepancy in documentation
+
+The architecture previously listed both 250 ms and 450 ms. The frozen accessibility lookup uses a 450 ms wait per call. Corrected the architecture against accessibility.py and checked the separate plan-age and vision deadlines in agent.py. No runtime or measurement changed.
+
 ## App flashed in the taskbar
 Shell launch returned before the requested window became active. Plain SetForegroundWindow also failed during reproduction. Added window lookup, restore, UI Automation SetFocus fallback and bounded foreground verification. Regression tests cover reuse, refusal and cancellation. Windows may still deny activation.
 New tab previously went through app lookup, and page qualifiers could become part of the accessible name. Parse browser intents first and search inside the web document for scoped clicks. The reported ReadTimeout could not be attributed to a specific request. Timeout tests confirm that no action is dispatched. The initial test mock suppressed all typing until narrowed to Enter.
