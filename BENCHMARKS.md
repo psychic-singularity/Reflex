@@ -40,3 +40,18 @@ For each numeric app the mode order was hybrid, concurrent, concurrent, hybrid, 
 Across Edge and Calculator the median of six successful hybrid previews was 67 ms versus 2108 ms for three successful concurrent vision previews, a 96.8% reduction in these sample medians. Completion was 6/6 versus 3/6. The unequal samples and small trial count limit generalization. Local routing bypasses the model, so this is not a same-model concurrency speedup. Including Notepad gives a 96 ms median for nine hybrid previews.
 
 Two 20-second Calculator microphone windows produced no matching command. No voice-to-preview or voice-to-dispatch latency was measured. The full sequential comparison remains outstanding.
+
+## December 24 — live hybrid clicks with microphone
+
+The speaker started each trial using a floating panel. The harness accepted only the prompted phrase or its numeric form. It used the real microphone, Deepgram streaming, the hybrid agent, foreground and target validation, and PyAutoGUI. Only accessibility matches were allowed to dispatch. Gemini fallback was disabled for this controlled exercise.
+
+| Target | Estimated speech end to final transcript | Final transcript to click return | Total to click return | Result observed by |
+|---|---:|---:|---:|---:|
+| Calculator 7 | 973 ms | 52 ms | 1025 ms | 1359 ms |
+| Edge local button 5 | 705 ms | 67 ms | 772 ms | 1106 ms |
+
+Both actions were verified by reading the Calculator result and the local page title. One of two dispatched clicks was under one second. Median estimated speech-end to dispatch was 898.5 ms. Calculator had two unmatched speech events before the accepted command. Their duration is excluded. No wrong clicks or Gemini calls were observed.
+
+The clock starts at the last word end reported by Deepgram relative to stream start. It excludes speaking time and is approximate. The first stage includes endpointing, transport and transcription. The second includes remaining validation and OS dispatch. Planning may overlap speech. Confirmation was polled after stream shutdown, so these observation times are upper bounds, not screen redraw measurements. This two-command smoke test does not establish a reliable sub-second rate.
+
+To reproduce on English Windows, open a fresh Calculator showing zero and open benchmarks/voice.html as a standalone Edge app. In PowerShell find their decimal MainWindowHandle values via Get-Process. From the repository root set $env:PYTHONPATH='.' and run the virtual environment Python with benchmarks/live_voice.py followed by the Calculator and Edge handles in that order. This is a live input test. Press Start for each target, speak only at the green prompt and use F8 to exit. The harness uses application-specific verification only for these two fixtures. The agent uses no application-specific rules.

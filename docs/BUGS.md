@@ -23,3 +23,6 @@ A final transcript identical to an interim draft could wait for the remaining 15
 - The Edge accessibility tree initially had no matching digit while in the background. Foreground activation exposed the controls. Verify focus before measuring.
 - One vision comparison returned HTTP 503 and one timed out. One crop failed the privacy check and was withheld. Keep failures in the denominator.
 - No matching transcript arrived during two live microphone windows. This does not isolate a microphone or provider fault. Check speech availability with the user present before drawing conclusions.
+
+## Live timing caveat
+The live harness reads the resulting UI after closing the audio stream. That adds teardown delay to the observation timestamp. Record it as an upper bound only. Click dispatch is timestamped immediately after PyAutoGUI returns. Two unmatched speech events preceded the Calculator command and sent no input.

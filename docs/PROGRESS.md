@@ -20,3 +20,6 @@ Eight offline tests passed. All nine text-driven hybrid previews landed on the e
 
 ## Version control
 Started local Git history on main with separate implementation and documentation checkpoints. Keep future milestones in focused commits.
+
+## December 24 — confirmed live execution
+Two user-spoken commands dispatched real clicks and produced the expected results. Calculator took 1025 ms and Edge 772 ms from estimated speech end. The final transcript accounted for most of both delays. See BENCHMARKS.md for exclusions and timing limits. The next measurement priority is repeated paired trials with the same audio.
