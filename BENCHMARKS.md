@@ -161,3 +161,14 @@ Each route received the same eight 720 × 320 synthetic images and text prompts.
 Elapsed time covers the streamed HTTP request through the first complete JSON response and stream closure, excluding JPEG encoding, speech, validation and dispatch. All 56 responses returned HTTP 200. Median 2138 ms, nearest-rank P95 4272 ms, minimum 1163 ms, maximum 6757 ms. Nine of 49 hit responses already exceeded the three-second plan lifetime. The probe allowed 12 seconds. No microphone, screen capture or actual input was involved.
 
 To reproduce with FREEAI_API_KEY in .env and unused output paths, run python -m benchmarks.freeai_probe followed by python -m benchmarks.freeai_probe --suite checks. This screening did not replace the Gemini agent or resume the paused benchmark.
+
+## Explicit DeepSeek selection through FreeAI
+The authenticated model catalog exposed no direct DeepSeek ID. Three synthetic image probes through FreeAI Chat Completions returned HTTP 400 with model_not_free. No inference ran, so the response times are excluded from accuracy and inference latency.
+
+| Requested ID | Task | HTTP rejection time |
+|---|---|---:|
+| deepseek-v4.1-flash-1214 | Blue button | 257 ms |
+| deepseek-v4-flash | Numeric label | 432 ms |
+| deepseek-v4-pro | Corrected instruction | 270 ms |
+
+FreeAI suggested auto/coding:free. This is an automatic route and does not guarantee the model reported in earlier requests.
