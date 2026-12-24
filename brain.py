@@ -5,6 +5,7 @@ import json
 import re
 
 from apps import request
+from browser_actions import browser_request
 from PIL import ImageChops, ImageStat
 
 PROMPT = """Locate the single visible target requested by the user on this screenshot.
@@ -22,7 +23,7 @@ def normalize_command(text):
 def local(text):
     text = normalize_command(text)
     cmd = text.lower().strip().rstrip(".!?")
-    app = request(cmd)
+    app = browser_request(cmd) or request(cmd)
     if app:
         return app
     if cmd in ("scroll down", "scroll up"):

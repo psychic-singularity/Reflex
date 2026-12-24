@@ -3,11 +3,14 @@ import json
 from time import perf_counter as now
 
 import apps
+import browser_actions
+import httpx
 from brain import local, unchanged, normalize_command
 
 
 class Agent:
-    def __init__(self, desktop, locate, mode, live, report=None):
+    def __init__(self, desktop, locate, mode, live, report=None, interpret=None):
+        self.interpret = interpret
         self.report = report
         self.desktop, self.locate = desktop, locate
         self.mode, self.live = mode, live
@@ -67,6 +70,18 @@ class Agent:
             action = local(text)
             frame = target = None
             route = "local"
+            if self.interpret and browser_actions.needs_interpretation(text, action):
+                if not self.final:
+                    await self.finalized.wait()
+                if version != self.version or self.stop.is_set():
+                    return
+                started = now()
+                route = "language"
+                self.calls += 1
+                try:
+                    action = await asyncio.wait_for(self.interpret(text), 2.8)
+                except (httpx.TimeoutException, TimeoutError):
+                    action = ("timeout",)
             if action is None:
                 stream = self.mode != "sequential"
                 frame = self.latest if stream else None
@@ -90,7 +105,10 @@ class Agent:
                 if action is None:
                     route = "vision"
                     self.calls += 1
-                    action = await self.locate(text, frame, stream)
+                    try:
+                        action = await asyncio.wait_for(self.locate(text, frame, stream), 5)
+                    except (httpx.TimeoutException, TimeoutError):
+                        action = ("timeout",)
             if version == self.version:
                 self.frame, self.action, self.created = frame, action, started
                 self.route, self.target = route, target
@@ -107,7 +125,7 @@ class Agent:
             await self.ready.wait()
             self.ready.clear()
             version, action, window = self.version, self.action, self.window
-            valid = action[0] != "skip"
+            valid = action[0] not in ("skip", "timeout")
             if action[0] == "click":
                 frame = self.frame
                 target = self.target
@@ -123,20 +141,24 @@ class Agent:
                 continue
             valid = valid and window and window == self.desktop.focus() and now()-self.created < 3
             result = None
-            if valid and action[0] in ("open", "close", "calculate"):
-                self.route = "apps"
+            if valid and action[0] in ("open", "close", "calculate", "browser"):
+                handler = browser_actions if action[0] == "browser" else apps
+                if self.route != "language":
+                    self.route = "browser" if handler is browser_actions else "apps"
                 try:
-                    result = await apps.perform(self.desktop, action, window, self.live,
+                    result = await handler.perform(self.desktop, action, window, self.live,
                         lambda: version == self.version and not self.stop.is_set())
                 except Exception as error:
                     result = "App error " + type(error).__name__
                 if version != self.version or self.stop.is_set():
                     continue
-                valid = result.startswith(("Preview ", "Focused ", "Close requested", "Calculation sent"))
+                valid = result.startswith(("Preview ", "Focused ", "Close requested", "Calculation sent", "Search submitted", "New tab requested"))
             elif valid and self.live:
                 self.desktop.send(action, window)
             if not valid and result is None:
-                if action[0] != "skip":
+                if action[0] == "timeout":
+                    result = "Timed out • no action"
+                elif action[0] != "skip":
                     result = "Target changed or expired"
                 elif self.route == "local":
                     result = "Unsupported phrase"

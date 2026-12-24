@@ -1,5 +1,6 @@
 import argparse
 import asyncio
+import browser_actions
 import ctypes
 import os
 from pathlib import Path
@@ -88,13 +89,18 @@ async def run(args):
     print("LIVE INPUT" if args.live else "Preview only", "Focus the target within 3 seconds.")
     await asyncio.sleep(3)
     async with httpx.AsyncClient(timeout=6) as client:
+        async def interpret(text):
+            return await browser_actions.interpret(client, os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"),
+                                                   os.environ["GEMINI_API_KEY"], text)
+
         async def vision(text, image, stream):
             if not key:
                 return ("skip",)
             return await locate(client, os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"),
                                 key, text, image, stream)
 
-        agent = Agent(Desktop(args.mode == "hybrid"), vision, args.mode, args.live)
+        agent = Agent(Desktop(args.mode == "hybrid"), vision, args.mode, args.live,
+                      interpret=interpret if key and args.mode == "hybrid" else None)
         jobs = [asyncio.create_task(agent.execute()), asyncio.create_task(monitor(agent))]
         if args.mode != "sequential":
             jobs.append(asyncio.create_task(agent.observe()))

@@ -68,10 +68,43 @@ class Accessibility:
             # Activation is verified independently by the foreground handle.
             return
 
+    async def search_field(self, window):
+        """Only accept a focused browser-chrome edit outside web documents."""
+        def read():
+            self._connect()
+            u, api = self.u, self.client
+            item = api.GetFocusedElement()
+            if item.CurrentControlType != u.UIA_EditControlTypeId or item.CurrentIsPassword:
+                return None
+            parent = item
+            for _ in range(20):
+                if not parent or parent.CurrentControlType == u.UIA_DocumentControlTypeId:
+                    return None
+                if parent.CurrentNativeWindowHandle == window:
+                    value = item.GetCurrentPropertyValue(u.UIA_ValueValuePropertyId)
+                    return tuple(item.GetRuntimeId()), str(value)
+                parent = api.ControlViewWalker.GetParentElement(parent)
+            return None
+
+        try:
+            return await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(
+                self.worker, read), timeout=.65)
+        except Exception:
+            return None
+
     def _find(self, window, text, size):
         self._connect()
         api, u = self.client, self.u
         root = api.ElementFromHandle(window)
+        # A page qualifier describes context, not the accessible name.
+        scoped = re.fullmatch(r"(click|tap|select)\s+(?:on\s+)?(.+?)\s+(?:on|in)\s+(.+)", text, re.I)
+        if scoped:
+            document = root.FindFirst(u.TreeScope_Descendants,
+                api.CreatePropertyCondition(u.UIA_ControlTypePropertyId, u.UIA_DocumentControlTypeId))
+            if not document:
+                return None
+            root = document
+            text = "click " + scoped[2]
         conditions = [api.CreatePropertyConditionEx(u.UIA_NamePropertyId, name,
                       u.PropertyConditionFlags_IgnoreCase) for name in names(text) if name]
         if not conditions:
@@ -101,7 +134,7 @@ class Accessibility:
         work = asyncio.get_running_loop().run_in_executor(self.worker, self._find,
                                                          window, text, size)
         try:
-            return await asyncio.wait_for(work, timeout=0.25)
+            return await asyncio.wait_for(work, timeout=0.45)
         except TimeoutError:
             return None
         except Exception as exc:

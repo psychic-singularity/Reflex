@@ -35,3 +35,4 @@ Exact window titles excluded document windows such as Untitled - Paint. Check th
 
 ## App flashed in the taskbar
 Shell launch returned before the requested window became active. Plain SetForegroundWindow also failed during reproduction. Added window lookup, restore, UI Automation SetFocus fallback and bounded foreground verification. Regression tests cover reuse, refusal and cancellation. Windows may still deny activation.
+New tab previously went through app lookup, and page qualifiers could become part of the accessible name. Parse browser intents first and search inside the web document for scoped clicks. The reported ReadTimeout could not be attributed to a specific request. Timeout tests confirm that no action is dispatched. The initial test mock suppressed all typing until narrowed to Enter.

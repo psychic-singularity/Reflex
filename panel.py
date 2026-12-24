@@ -1,5 +1,6 @@
 """Interactive Windows voice controller. Starts with microphone and input off."""
 import asyncio
+import browser_actions
 import os
 from pathlib import Path
 import tkinter as tk
@@ -53,7 +54,7 @@ async def run():
         tk.Checkbutton(settings, text=text, variable=flag, font=("Segoe UI", 10),
                        fg="white", bg="#102034", selectcolor="#215572").pack(side="left")
     line("Audio goes to Deepgram. Gemini sends the full primary display.")
-    line("Say one command at a time. F8 or “stop” ends listening.")
+    line("Web searches open a new tab. F8 or “stop” ends listening.")
     button = tk.Button(root, text="Start", font=("Segoe UI", 11), command=active.set)
     button.pack(fill="x", pady=5)
     root.update()
@@ -70,6 +71,10 @@ async def run():
         info.config(text=f"{result}  •  {route.upper()}{duration}")
 
     async with httpx.AsyncClient(timeout=6) as client:
+        async def interpret(text):
+            return await browser_actions.interpret(client, os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"),
+                                                   os.environ["GEMINI_API_KEY"], text)
+
         async def vision(text, image, stream):
             return await locate(client, os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"),
                                 os.environ["GEMINI_API_KEY"], text, image, stream)
@@ -80,7 +85,8 @@ async def run():
                 return
             if live.get():
                 import pyautogui
-            agent = Agent(desktop, vision if cloud.get() else None, "hybrid", live.get(), report)
+            agent = Agent(desktop, vision if cloud.get() else None, "hybrid", live.get(), report,
+                          interpret if cloud.get() else None)
             for widget in settings.winfo_children():
                 widget.config(state="disabled")
             button.config(text="Pause", command=agent.stop.set)
@@ -92,7 +98,8 @@ async def run():
                 heard.config(text=("Heard • " if final else "Hearing • ") + text[:100])
                 if desktop.focus() == desktop.panel and text.lower() != "stop":
                     parsed = local(text)
-                    if not parsed or parsed[0] not in ("open", "calculate"):
+                    if not browser_actions.needs_interpretation(text, parsed) and (not parsed or (parsed[0] not in ("open", "calculate") and
+                                      not (parsed[0] == "browser" and parsed[1]))):
                         if agent.task:
                             agent.task.cancel()
                         agent.version += 1
@@ -105,7 +112,7 @@ async def run():
             def ready():
                 mode = "LIVE" if agent.live else "PREVIEW"
                 status.config(text=f"Listening  •  {mode}", fg="#70ebbf")
-                info.config(text="Try “Open calculator” or “Click seven”.")
+                info.config(text="Try “Open a new tab” or “Search for…”")
 
             async def guard():
                 while not agent.stop.is_set() and not quit_now.is_set():

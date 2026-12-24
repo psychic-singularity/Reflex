@@ -31,3 +31,4 @@ Verified opening Windows Calculator, entering eight plus seven, reading 15 throu
 ## Cross-app validation
 14 offline tests passed. Text commands launched and closed Paint, Character Map and Calculator. Paint and Calculator required returning focus before closing. A disposable Notepad document accepted previews for “close note pad” and “click edit” and rejected “close paint”. Edge and Chrome resolved through the local Start menu. This run did not use microphone input.
 Foreground activation verified with fresh and minimized Calculator, Paint and Character Map windows. Existing Calculator was reused. All 17 offline tests passed.
+Added compound browser commands, optional constrained language classification and page-scoped targeting. Verified tabs and Home clicks in isolated Chrome and Brave profiles. Typed the expected query in both and intercepted Enter. A separate text-only Gemini paraphrase check succeeded. All 24 offline tests passed.

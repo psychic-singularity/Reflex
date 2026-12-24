@@ -11,3 +11,4 @@ The optional panel starts paused. Start opens speech streaming. Pause, F8 or sto
 Open, close and arithmetic requests use the local apps route. Only finalized commands may launch or close windows or enter expressions. The panel displays the latest transcript locally.
 Before closing, match the foreground app identity or use a bounded window-title fallback when the identity is unavailable. A close request never force-terminates a process.
 Open and arithmetic requests reuse, restore or launch the app, then verify foreground focus. Cancellation or failed activation prevents follow-up input.
+Browser requests take precedence over generic launch requests. Resolve the registered browser, activate it if specified, verify its process and open a tab. For searches, verify the focused search field before typing and again before submission.

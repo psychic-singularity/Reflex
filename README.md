@@ -46,3 +46,10 @@ Try “Open Calculator”, “Find eight plus seven using Calculator”, then �
 
 Opening prefers exact Start menu names, then accepts unique spacing variants or whole-word endings such as “Edge” for “Microsoft Edge”. Close requires the named app in the foreground. Reflex checks its Windows app identity when available, otherwise the complete title or final app name in a document title. It sends a normal close request. Calculation supports short integer expressions with +, -, * and /, including spoken single digits. It requires a visible numeric keypad in a matching foreground app and uses US keyboard shortcuts. It clears the current expression first. Arbitrary multi-step instructions are unsupported.
 Open reuses a matching window on the current desktop, restores it when minimized, or launches the app when none is found. Wait for Focused before speaking the next command. If Windows denies activation, Reflex reports Could not focus and stops that command.
+
+## Browser commands
+Use “Open a new tab” in a focused browser, “Open a new tab in Brave”, “Open Chrome and search for engineering internships”, or “Look up train schedules in Edge”. These examples use registered Windows browser clients. Search opens a new tab and uses the browser’s configured search provider. Live mode actually submits the query. Use preview first.
+
+“Click on Home on Twitter” targets the visible Home control inside the active web document. Focus the intended site first. Page qualifiers are descriptive context only. Reflex does not locate a different tab or verify a domain from a spoken brand. If accessibility lookup fails, the optional Gemini fallback may receive the primary screen.
+
+Common browser phrases work locally. Enabling Gemini fallback also permits sending unsupported browser-related phrases as text for classification after speech finalization. Only tab and search intents with transcript-derived arguments pass validation. Arbitrary sequences and general web browsing are outside this prototype.

@@ -66,3 +66,6 @@ Finalized text commands through the hybrid executor, warm app inventory, one run
 | Character Map | 580 ms | 300 ms |
 
 All six foreground handles matched when sampled again 400 ms later. Returning to the existing Calculator after the other apps took 1066 ms and preserved the window handle. Earlier Win32-only attempts failed, prompting the UI Automation fallback.
+
+## Browser smoke checks
+Text-driven hybrid execution in disposable browser profiles with external name resolution disabled. Both Chrome and Brave confirmed Home clicks through a changed local page title (133 ms and 134 ms). New tabs changed the title in both. Search field readback matched the requested query in Chrome (929 ms) and Brave (836 ms). Enter was intercepted. These numbers exclude voice, search submission and page load. A separate text-only request classified a browser paraphrase in 2374 ms. No live social media account was tested.
