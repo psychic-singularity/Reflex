@@ -45,3 +45,7 @@ Completed all 75 paced trials and verified all 75 pairs. Correct clicks rose fro
 ## Submission documentation
 
 Updated the setup guide, mode comparison, runtime diagram and benchmark summary. Corrected the documented UI Automation wait to 450 ms per lookup. Prepared the two-minute recording script and one-page challenges document, rendered and inspected in Microsoft Word. All 34 offline tests passed, all 75 pairs matched and relative file links resolved. No live agent session or new provider calls. The video, repository publication and separate resume remain delivery items.
+
+## Dialog wording
+
+Removed the web-search and new-tab hint from the voice controller. The stop instruction remains visible. Browser commands remain available.

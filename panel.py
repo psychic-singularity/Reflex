@@ -54,7 +54,7 @@ async def run():
         tk.Checkbutton(settings, text=text, variable=flag, font=("Segoe UI", 10),
                        fg="white", bg="#102034", selectcolor="#215572").pack(side="left")
     line("Audio goes to Deepgram. Gemini sends the full primary display.")
-    line("Web searches open a new tab. F8 or “stop” ends listening.")
+    line("F8 or “stop” ends listening.")
     button = tk.Button(root, text="Start", font=("Segoe UI", 11), command=active.set)
     button.pack(fill="x", pady=5)
     root.update()
