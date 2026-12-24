@@ -1,0 +1,126 @@
+import asyncio
+import json
+from time import perf_counter as now
+
+from brain import local, unchanged
+
+
+class Agent:
+    def __init__(self, desktop, locate, mode, live):
+        self.desktop, self.locate = desktop, locate
+        self.mode, self.live = mode, live
+        self.latest = self.task = self.frame = self.action = None
+        self.version = self.calls = 0
+        self.final = False
+        self.target = None
+        self.route = "local"
+        self.finalized = asyncio.Event()
+        self.completed = asyncio.Event()
+        self.text = ""
+        self.ready = asyncio.Event()
+        self.stop = asyncio.Event()
+
+    async def observe(self):
+        while True:
+            start = now()
+            self.latest = await self.desktop.capture()
+            await asyncio.sleep(max(0.001, 1/30 - (now() - start)))
+
+    def submit(self, text, final, end=None):
+        text = text.strip()
+        if text.lower() == "stop":
+            self.stop.set()
+            return
+        if not text or self.stop.is_set():
+            return
+        if self.text != text or self.final:
+            self.completed.clear()
+            self.finalized.clear()
+            self.version += 1
+            if self.task:
+                self.task.cancel()
+            self.ready.clear()
+            self.action = self.frame = None
+            self.text = text
+            self.window = self.desktop.focus()
+            self.task = None
+        self.final = final
+        self.end = end
+        if final:
+            self.finalized.set()
+        if self.task is None and (final or self.mode != "sequential"):
+            self.task = asyncio.create_task(self.plan(self.version, text, final))
+        if final and self.action:
+            self.ready.set()
+
+    async def plan(self, version, text, immediate):
+        try:
+            started = now()
+            window = self.window
+            if not immediate:
+                try:
+                    await asyncio.wait_for(self.finalized.wait(), timeout=0.15)
+                except TimeoutError:
+                    pass
+            action = local(text)
+            frame = target = None
+            route = "local"
+            if action is None:
+                stream = self.mode != "sequential"
+                frame = self.latest if stream else None
+                if frame is None:
+                    frame = await self.desktop.capture()
+                if self.mode == "hybrid" and window:
+                    route = "uia"
+                    match = await self.desktop.accessibility.find(window, text, frame.size)
+                    if match is not None:
+                        if match:
+                            target = match
+                            action = ("click", *target.center)
+                        else:
+                            action = ("skip",)
+                if version != self.version or self.stop.is_set():
+                    return
+                if not window or window != self.desktop.focus():
+                    action = ("skip",)
+                if action is None:
+                    route = "vision"
+                    self.calls += 1
+                    action = await self.locate(text, frame, stream)
+            if version == self.version:
+                self.frame, self.action, self.created = frame, action, started
+                self.route, self.target = route, target
+                self.plan_ms = round((now() - started) * 1000)
+                if self.final:
+                    self.ready.set()
+        except Exception as exc:
+            print("Plan failed", type(exc).__name__, getattr(getattr(exc, "response", None), "status_code", ""))
+
+    async def execute(self):
+        while True:
+            await self.ready.wait()
+            self.ready.clear()
+            version, action, window = self.version, self.action, self.window
+            valid = action[0] != "skip"
+            if action[0] == "click":
+                frame = self.frame
+                target = self.target
+                if target:
+                    fresh, current = await asyncio.gather(
+                        self.desktop.accessibility.find(window, self.text, frame.size),
+                        self.desktop.capture())
+                    valid = fresh == target and self.desktop.owns_point(window, *target.center)
+                else:
+                    current = await self.desktop.capture()
+                valid = valid and unchanged(frame, current, *action[1:])
+            if version != self.version or self.stop.is_set():
+                continue
+            valid = valid and window and window == self.desktop.focus() and now()-self.created < 3
+            if valid and self.live:
+                self.desktop.send(action, window)
+            elapsed = round((now()-self.end)*1000) if self.end else None
+            self.completed.set()
+            print(json.dumps(dict(mode=self.mode, action=action[0], calls=self.calls,
+                route=self.route, plan_ms=self.plan_ms,
+                status=("sent" if self.live else "preview") if valid else "rejected",
+                target=action[1:] if action[0]=="click" else None, estimated_ms=elapsed)), flush=True)
