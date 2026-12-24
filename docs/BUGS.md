@@ -36,3 +36,8 @@ Exact window titles excluded document windows such as Untitled - Paint. Check th
 ## App flashed in the taskbar
 Shell launch returned before the requested window became active. Plain SetForegroundWindow also failed during reproduction. Added window lookup, restore, UI Automation SetFocus fallback and bounded foreground verification. Regression tests cover reuse, refusal and cancellation. Windows may still deny activation.
 New tab previously went through app lookup, and page qualifiers could become part of the accessible name. Parse browser intents first and search inside the web document for scoped clicks. The reported ReadTimeout could not be attributed to a specific request. Timeout tests confirm that no action is dispatched. The initial test mock suppressed all typing until narrowed to Enter.
+
+## Benchmark preflight
+The first Win32 fixture exposed two harness issues. Bitmap handles needed pointer-width ctypes conversion. Accessibility queries also timed out when the fixture thread did not service COM and window messages quickly enough. Moved controls to a separate process and used message-aware waiting. Smoke checks confirmed a real checkbox state change, an accessible labelled control, a visual-only color target, and rejection after relocation.
+
+A first take of the labelled command was transcribed as “lake seven” in both preflight checks. The speaker supplied a replacement before scoring. The evaluation therefore measures known, recognized commands and cannot estimate recognition accuracy. The initial nonstandard tasks were also excluded and never dispatched.
