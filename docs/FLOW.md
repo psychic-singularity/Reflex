@@ -40,6 +40,6 @@ flowchart TD
 
 ## Generic multi-step requests
 
-Enable Multi-step tasks in the panel, or use `python main.py --planner --command "write a greeting in the focused editor"` for a preview. Add `--live` only when ready to execute against disposable content.
+Press Preview or Start live in the panel, or use `python main.py --planner --command "write a greeting in the focused editor"` for a preview. Add `--live` only when ready to execute against disposable content.
 
 Final transcript → fresh screenshot → Gemini next-action decision → schema validation → stop/version/focus and fresh-screen checks → input → observe again → next decision. Completion, uncertainty, changed focus, cancellation, timeout or a step limit ends the loop. Preview stops before the first input. All actions use the same desktop adapter without per-app rules. A foreground change requires another instruction.

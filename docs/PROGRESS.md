@@ -58,3 +58,8 @@ Read-only code review found that unmatched phrases return skip before screenshot
 Added planner.py and wired an optional Multi-step tasks panel setting and CLI --planner flag. All requests on this route use screenshot-grounded next actions rather than application handlers. Added restricted hotkey dispatch to the shared desktop adapter. Preview stops at the first action; live tasks reobserve between steps and stop on changed focus. No new dependencies.
 
 Offline: python -m unittest discover -s tests passed 43 tests (3.304 seconds), including nine planner regressions with fake desktop/model input. Live: no microphone, desktop execution or provider requests performed. Semantic progress and completion depend on Gemini; foreground transitions require a fresh instruction. Existing benchmark results do not measure this route.
+
+
+## Panel simplification
+
+Removed all panel checkboxes at user request. Generic planning is always enabled in the panel. Preview and Start live buttons choose input behavior explicitly; Pause/F8/stop end listening. Removed unused app preloading and browser classification from the panel. Offline: 43 tests passed in 4.256 seconds; panel compiled. Live: not run; app was not launched or restarted.

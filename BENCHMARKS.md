@@ -211,3 +211,8 @@ Run python -m benchmarks.openrouter_probe from the repository root with OPENROUT
 ## Generic planner verification
 
 The optional generic planner has no live timing or success-rate measurements yet. Offline suite after its addition: 43 tests passed in 3.304 seconds, using fake input for the new route. No new provider calls, microphone capture or desktop dispatch occurred. Earlier single-action results must not be used as planner performance claims.
+
+
+## Panel simplification
+
+After removing panel checkboxes, the offline suite passed 43 tests in 4.256 seconds. No live measurements or provider requests.

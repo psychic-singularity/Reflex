@@ -57,3 +57,8 @@ The paced run still had ten five-second timeouts and two rejected late plans. Fo
 Cause: the local grammar returned skip before vision for unfamiliar instructions, while the optional language classifier only accepted browser searches and tabs. There was no feedback loop for multi-step goals.
 
 Fix: optional generic screenshot planner with one validated action per observation, fresh-screen guards, bounded execution, cancellation and a first-step-only preview. CLI and panel share this route; it bypasses application-specific handlers. Regression coverage in tests/test_planner.py checks feedback, preview, stop, correction, finalization, changed focus/targets, invalid responses, schema restrictions and step limits. Live execution remains unverified.
+
+
+## Panel simplification
+
+Panel exposed implementation toggles as checkboxes and could leave generic planning disabled. Removed the checkbox settings and enabled the planner for every panel session. Explicit Preview and Start live buttons preserve input opt-in. Existing 43 offline tests pass; no new tests for the reversible UI change.

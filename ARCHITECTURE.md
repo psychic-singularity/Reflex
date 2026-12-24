@@ -37,7 +37,7 @@ This path avoids model inference for matched labels but cannot determine whether
 
 ## Panel and application actions
 
-The Windows panel runs the same hybrid agent with an optional vision callback. Both preview and live input report status through an in-memory callback. Each Start creates a new agent and speech session. Only the panel defaults to disabling vision fallback.
+The Windows panel runs the shared agent with the generic planner enabled. Both preview and live input report status through an in-memory callback. Each Start creates a new agent and speech session. The panel starts paused; Preview and Start live explicitly select whether to dispatch input.
 
 apps.py resolves speech against a cached Windows Start menu inventory. Application commands run only after finalization. Arithmetic accepts a restricted grammar and checks foreground ownership and numeric keypad availability before sending keys. No transcript is passed to a shell.
 
@@ -57,7 +57,7 @@ The paced benchmark wrapper schedules complete trials and leaves draft cancellat
 
 ## Generic task planner
 
-`planner.py` adds an optional screen-grounded feedback loop shared by the CLI and panel. Enable `--planner` or the panel's Multi-step tasks checkbox; Gemini credentials are required. This route handles all finalized requests without calling app or browser handlers. Existing modes remain available when the planner is disabled.
+`planner.py` adds an optional screen-grounded feedback loop shared by the CLI and panel. Use `--planner` in the CLI; the panel always enables the planner. Gemini credentials are required. The panel offers Preview and Start live buttons without checkboxes. This route handles all finalized requests without calling app or browser handlers. Existing modes remain available when the planner is disabled.
 
 Each inference receives the goal, a fresh screenshot and bounded action history, then returns exactly one validated click, type, key, allowlisted hotkey, scroll, wait, done or blocked action. No application-name branches, title matching or fixed target coordinates are added. The executor recaptures before input, checks click patch stability and window ownership, and checks exact screen equality before keyboard input. It observes again after dispatch; completion and semantic progress are assessed by the model, not proven by pixel comparison.
 
