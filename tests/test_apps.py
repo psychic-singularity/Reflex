@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from apps import arithmetic, perform, resolve
+from apps import matches_title, arithmetic, perform, resolve
 from brain import local
 
 
@@ -30,3 +30,16 @@ class AppCommands(unittest.IsolatedAsyncioTestCase):
         with patch("apps.installed", return_value=[{"Name":"Example","AppID":"A"}]):
             result = await perform(Desktop(), ("calculate","example","1+2"), 1, True, lambda: True)
             self.assertEqual(result, "Focus changed")
+    def test_document_title(self):
+        self.assertTrue(matches_title("Untitled – Paint", "Paint"))
+        self.assertTrue(matches_title("Example - Notes", "Notes"))
+        self.assertFalse(matches_title("Notes - Browser", "Notes"))
+        self.assertFalse(matches_title("Notes tutorial", "Notes"))
+
+    def test_spoken_names(self):
+        entries = [{"Name": "NotePad", "AppID": "A"}, {"Name": "First Browser", "AppID": "B"}]
+        self.assertEqual(resolve("note pad", entries), ("NotePad", "A"))
+        self.assertEqual(resolve("browser", entries), ("First Browser", "B"))
+        entries.append({"Name": "Other Browser", "AppID": "C"})
+        self.assertIsNone(resolve("browser", entries))
+        self.assertIsNone(resolve("brow", entries))

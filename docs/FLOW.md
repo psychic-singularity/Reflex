@@ -9,3 +9,4 @@
 7. Preview or send one action. Log the route, planning duration, cumulative Gemini calls and estimated latency.
 The optional panel starts paused. Start opens speech streaming. Pause, F8 or stop cancels the session. With Gemini disabled an unmatched visual target is skipped.
 Open, close and arithmetic requests use the local apps route. Only finalized commands may launch or close windows or enter expressions. The panel displays the latest transcript locally.
+Before closing, match the foreground app identity or use a bounded window-title fallback when the identity is unavailable. A close request never force-terminates a process.

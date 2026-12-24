@@ -27,3 +27,6 @@ Interactive testing — Added a paused Windows controller with explicit live inp
 
 ## App commands
 Verified opening Windows Calculator, entering eight plus seven, reading 15 through UI Automation and closing the test window. These checks supplied text to the agent without the speech layer. All 12 offline tests passed. Restarted the panel paused with transcript feedback.
+
+## Cross-app validation
+14 offline tests passed. Text commands launched and closed Paint, Character Map and Calculator. Paint and Calculator required returning focus before closing. A disposable Notepad document accepted previews for “close note pad” and “click edit” and rejected “close paint”. Edge and Chrome resolved through the local Start menu. This run did not use microphone input.

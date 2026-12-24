@@ -9,7 +9,6 @@ import unicodedata
 from functools import lru_cache
 
 
-
 def normalize(text):
     return re.sub(r"[\W_]+", " ", text.casefold()).strip()
 
@@ -63,13 +62,51 @@ def resolve(label, entries):
             return next(iter(matches))
         if matches:
             break
+    # Prefer exact names. Allow spacing variants and unique whole-word suffixes.
+    short = re.sub(r"^the ", "", label).removesuffix(" app")
+    if len(short) < 3:
+        return None
+    matches = {(row["Name"], row["AppID"]) for row in entries if row["AppID"] and
+               (normalize(row["Name"]).replace(" ", "") == short.replace(" ", "")
+                or normalize(row["Name"]).endswith(" " + short))}
+    return next(iter(matches)) if len(matches) == 1 else None
+
+
+def window_app_id(handle):
+    kernel = ctypes.windll.kernel32
+    pid = ctypes.c_ulong()
+    ctypes.windll.user32.GetWindowThreadProcessId(ctypes.c_void_p(handle), ctypes.byref(pid))
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    process = kernel.OpenProcess(0x1000, False, pid.value)
+    if not process:
+        return None
+    try:
+        buf = ctypes.create_unicode_buffer(512)
+        size = ctypes.c_uint(len(buf))
+        if kernel.GetApplicationUserModelId(ctypes.c_void_p(process), ctypes.byref(size), buf) == 0:
+            return buf.value
+    finally:
+        kernel.CloseHandle(ctypes.c_void_p(process))
     return None
 
 
-def foreground(desktop, handle, name):
+def matches_title(title, name):
+    # Only match a complete app title or the final segment of a document title.
+    title = title.strip()
+    suffix = re.split(r"\s+[-–—|]\s+", title)[-1]
+    return normalize(name) in (normalize(title), normalize(suffix))
+
+
+def foreground(desktop, handle, name, appid=None):
+    if not handle or desktop.focus() != handle:
+        return False
+    if appid:
+        identity = window_app_id(handle)
+        if identity:
+            return identity.casefold() == appid.casefold() and desktop.focus() == handle
     buf = ctypes.create_unicode_buffer(512)
     ctypes.windll.user32.GetWindowTextW(handle, buf, len(buf))
-    return desktop.focus() == handle and normalize(buf.value) == normalize(name)
+    return desktop.focus() == handle and matches_title(buf.value, name)
 
 
 async def perform(desktop, action, window, live, current):
@@ -80,7 +117,7 @@ async def perform(desktop, action, window, live, current):
     if not current() or desktop.focus() != window:
         return "Focus changed"
     if action[0] == "close":
-        if not foreground(desktop, window, name):
+        if not foreground(desktop, window, name, appid):
             return "Focus the named app first"
         if not live:
             return "Preview close"
@@ -89,7 +126,7 @@ async def perform(desktop, action, window, live, current):
         return "Close requested"
     if not live:
         return "Preview " + action[0]
-    if action[0] == "open" or not foreground(desktop, window, name):
+    if action[0] == "open" or not foreground(desktop, window, name, appid):
         os.startfile("shell:AppsFolder\\" + appid)
     if action[0] == "open":
         return "Launch requested"
@@ -98,7 +135,7 @@ async def perform(desktop, action, window, live, current):
         if not current():
             return "Cancelled"
         target = desktop.focus()
-        if target and foreground(desktop, target, name):
+        if target and foreground(desktop, target, name, appid):
             size = (ctypes.windll.user32.GetSystemMetrics(0), ctypes.windll.user32.GetSystemMetrics(1))
             match = await desktop.accessibility.find(target, "click " + action[2][0], size)
             if match and desktop.owns_point(target, *match.center):
@@ -109,7 +146,7 @@ async def perform(desktop, action, window, live, current):
     import pyautogui as gui
     gui.PAUSE = 0
     for key in ["esc", *action[2], "enter"]:
-        if not current() or not foreground(desktop, target, name):
+        if not current() or not foreground(desktop, target, name, appid):
             return "Input interrupted"
         if key == "+":
             gui.hotkey("shift", "=")

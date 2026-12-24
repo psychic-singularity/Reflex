@@ -29,3 +29,6 @@ The live harness reads the resulting UI after closing the audio stream. That add
 
 ## Application instructions skipped
 The original parser accepted click, keyboard and scroll commands but rejected launches, closing and arithmetic before targeting. The old panel only showed Skipped LOCAL. Added restricted command parsing, installed application resolution, focus checks, local transcript display and distinct failure reasons. Added four regression tests. Earlier focus failures blocked input as intended.
+
+## Document titles and spoken names
+Exact window titles excluded document windows such as Untitled - Paint. Check the foreground process app identity first and use the complete title or its final app-name segment only when identity is unavailable. Reject ambiguous aliases and mismatched foreground apps. Added regression cases for title boundaries, spacing and duplicate name endings. Title fallback cannot prove identity.
