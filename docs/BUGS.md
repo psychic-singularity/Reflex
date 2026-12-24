@@ -42,3 +42,4 @@ The first Win32 fixture exposed two harness issues. Bitmap handles needed pointe
 
 A first take of the labelled command was transcribed as “lake seven” in both preflight checks. The speaker supplied a replacement before scoring. The evaluation therefore measures known, recognized commands and cannot estimate recognition accuracy. The initial nonstandard tasks were also excluded and never dispatched.
 Scoring recorded 12 HTTP 429 trials, eight timeouts and one late rejected action. No retries were substituted. Provider failure can leave the route field at its initial value. Use provider and attempts to identify failed calls. Agent unchanged during the feature freeze.
+Provider selection caveat: the four named FreeAI model IDs and all automatic routes returned the same served model during image screening. Record the returned model separately. The probe tests backend reporting, missing targets and coordinate scoring.

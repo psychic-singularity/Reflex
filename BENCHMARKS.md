@@ -139,3 +139,25 @@ All six foreground handles matched when sampled again 400 ms later. Returning to
 
 ## Browser smoke checks
 Text-driven hybrid execution in disposable browser profiles with external name resolution disabled. Both Chrome and Brave confirmed Home clicks through a changed local page title (133 ms and 134 ms). New tabs changed the title in both. Search field readback matched the requested query in Chrome (929 ms) and Brave (836 ms). Enter was intercepted. These numbers exclude voice, search submission and page load. A separate text-only request classified a browser paraphrase in 2374 ms. No live social media account was tested.
+
+## FreeAI vision screening · separate from the 75 trials
+
+[56 measurements](benchmarks/freeai.csv) · [Probe](benchmarks/freeai_probe.py) · [FreeAI API reference](https://www.freeai.com/docs)
+
+The authenticated catalog listed three automatic routes, four named chat models and one tool-selection-only option. None advertised vision explicitly. All seven tested routes accepted JPEG image input. Every streamed response reported the same served model, deepseek-v4.1-flash-1214. Even named routes can fall back. These are seven route samples, not independent model comparisons.
+
+| Requested route (named prefix cheaperinference/ omitted) | Correct | Median ms | Maximum ms |
+|---|---:|---:|---:|
+| auto/coding:free | 8/8 | 2282.5 | 5337 |
+| auto/chat:free | 8/8 | 2109 | 2629 |
+| auto/reasoning:free | 8/8 | 1865.5 | 4221 |
+| nemotron-3.5-lightning-free | 8/8 | 2073.5 | 3294 |
+| glyph-cluster | 8/8 | 2658 | 6757 |
+| beam-contributor | 8/8 | 2253 | 4272 |
+| flint-v1.1 | 8/8 | 2146 | 4269 |
+
+Each route received the same eight 720 × 320 synthetic images and text prompts. These included three placements each for a numeric target and a color target, one corrected instruction and one absent target. The agent prompt and coordinate parser were reused. The click target was the full button rectangle. All 49 present targets were hit, and all seven missing targets produced an empty object. The fixed order and small synthetic task set limit inference about real apps.
+
+Elapsed time covers the streamed HTTP request through the first complete JSON response and stream closure, excluding JPEG encoding, speech, validation and dispatch. All 56 responses returned HTTP 200. Median 2138 ms, nearest-rank P95 4272 ms, minimum 1163 ms, maximum 6757 ms. Nine of 49 hit responses already exceeded the three-second plan lifetime. The probe allowed 12 seconds. No microphone, screen capture or actual input was involved.
+
+To reproduce with FREEAI_API_KEY in .env and unused output paths, run python -m benchmarks.freeai_probe followed by python -m benchmarks.freeai_probe --suite checks. This screening did not replace the Gemini agent or resume the paused benchmark.
