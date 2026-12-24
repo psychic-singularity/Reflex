@@ -26,3 +26,6 @@ A final transcript identical to an interim draft could wait for the remaining 15
 
 ## Live timing caveat
 The live harness reads the resulting UI after closing the audio stream. That adds teardown delay to the observation timestamp. Record it as an upper bound only. Click dispatch is timestamped immediately after PyAutoGUI returns. Two unmatched speech events preceded the Calculator command and sent no input.
+
+## Application instructions skipped
+The original parser accepted click, keyboard and scroll commands but rejected launches, closing and arithmetic before targeting. The old panel only showed Skipped LOCAL. Added restricted command parsing, installed application resolution, focus checks, local transcript display and distinct failure reasons. Added four regression tests. Earlier focus failures blocked input as intended.

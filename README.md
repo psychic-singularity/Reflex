@@ -40,3 +40,8 @@ See [target](TARGET.md), [flow](docs/FLOW.md), [architecture](ARCHITECTURE.md), 
 On Windows double-click Start Reflex.cmd after setup. The floating controller starts paused. Check Live clicks and typing for real input or leave it unchecked for preview. Press Start, focus the target on the primary monitor and wait for Listening. Speak one command at a time. F8, Pause or saying stop ends the session. Close the window to quit.
 
 Audio goes to Deepgram while listening. The optional Gemini fallback can send full primary-display screenshots and speech text for unresolved visual commands, including speculative requests. Keep it off for local UI Automation targeting. Avoid sensitive content and destructive commands. Move the panel away from the target. The readout gives the action status, route and estimated milliseconds since the last spoken word.
+
+## Application commands
+Try “Open Calculator”, “Find eight plus seven using Calculator”, then “Close Calculator”. Wait for each action to finish. Enable live input for all three. No Gemini key is needed for these phrases. The panel shows the latest transcript locally.
+
+Opening requires a unique installed Start menu name. Close only works when the foreground window title matches that name exactly after normalization. It sends a normal close request. Calculation supports short integer expressions with +, -, * and /, including spoken single digits. It requires a visible numeric keypad in a matching foreground app and uses US keyboard shortcuts. It clears the current expression first. Arbitrary multi-step instructions are unsupported.

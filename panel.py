@@ -3,6 +3,8 @@ import asyncio
 import os
 from pathlib import Path
 import tkinter as tk
+from apps import installed
+from brain import local
 
 from main import Agent, Desktop, httpx, listen, load_dotenv, locate, user
 
@@ -42,6 +44,8 @@ async def run():
 
     status = line("Paused • microphone off", 14)
     info = line("Choose a mode, press Start, then focus your app.")
+    heard = line("Waiting for speech")
+    heard.configure(wraplength=455, justify="left")
     settings = tk.Frame(root, bg="#102034")
     settings.pack(fill="x")
     for text, flag in [("Live clicks and typing", live),
@@ -53,6 +57,7 @@ async def run():
     button = tk.Button(root, text="Start", font=("Segoe UI", 11), command=active.set)
     button.pack(fill="x", pady=5)
     root.update()
+    preload = asyncio.create_task(asyncio.to_thread(installed))
     desktop = PanelDesktop(int(root.frame(), 16))
 
     async def ui():
@@ -83,10 +88,24 @@ async def run():
             info.config(text="Wait for Listening before speaking.")
             user.GetAsyncKeyState(0x77)
 
+            def submit(text, final, end):
+                heard.config(text=("Heard • " if final else "Hearing • ") + text[:100])
+                if desktop.focus() == desktop.panel and text.lower() != "stop":
+                    parsed = local(text)
+                    if not parsed or parsed[0] not in ("open", "calculate"):
+                        if agent.task:
+                            agent.task.cancel()
+                        agent.version += 1
+                        agent.ready.clear()
+                        agent.text = ""
+                        info.config(text="Focus another app before speaking.")
+                        return
+                agent.submit(text, final, end)
+
             def ready():
                 mode = "LIVE" if agent.live else "PREVIEW"
                 status.config(text=f"Listening  •  {mode}", fg="#70ebbf")
-                info.config(text="Try Click followed by the exact button name.")
+                info.config(text="Try “Open calculator” or “Click seven”.")
 
             async def guard():
                 while not agent.stop.is_set() and not quit_now.is_set():
@@ -95,7 +114,7 @@ async def run():
                     await asyncio.sleep(.025)
 
             jobs = [asyncio.create_task(job) for job in (
-                listen(os.environ["DEEPGRAM_API_KEY"], agent.submit, ready),
+                listen(os.environ["DEEPGRAM_API_KEY"], submit, ready),
                 agent.observe(), agent.execute(), guard())]
             try:
                 done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
@@ -127,6 +146,7 @@ async def run():
         finally:
             pump.cancel()
             root.destroy()
+            await asyncio.gather(preload, return_exceptions=True)
 
 
 if __name__ == "__main__":

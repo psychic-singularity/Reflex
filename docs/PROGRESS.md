@@ -24,3 +24,6 @@ Started local Git history on main with separate implementation and documentation
 ## December 24 — confirmed live execution
 Two user-spoken commands dispatched real clicks and produced the expected results. Calculator took 1025 ms and Edge 772 ms from estimated speech end. The final transcript accounted for most of both delays. See BENCHMARKS.md for exclusions and timing limits. The next measurement priority is repeated paired trials with the same audio.
 Interactive testing — Added a paused Windows controller with explicit live input and Gemini switches, latency feedback and restartable listening. Eight offline tests passed. Verified the panel window opened. Interactive commands remain for user testing.
+
+## App commands
+Verified opening Windows Calculator, entering eight plus seven, reading 15 through UI Automation and closing the test window. These checks supplied text to the agent without the speech layer. All 12 offline tests passed. Restarted the panel paused with transcript feedback.

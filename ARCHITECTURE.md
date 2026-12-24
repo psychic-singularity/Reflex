@@ -20,3 +20,4 @@ Before dispatch the executor repeats the lookup in parallel with capture. It req
 
 This path avoids model inference for matched labels but cannot determine whether an action is safe from its name alone. Preview remains the default. The 250 ms budget is provisional.
 The Windows panel runs the same hybrid agent with an optional vision callback. Both preview and live input report status through an in-memory callback. Each Start creates a new agent and speech session. Only the panel defaults to disabling vision fallback.
+apps.py resolves speech against a cached Windows Start menu inventory. Application commands run only after finalization. Arithmetic accepts a restricted grammar and checks foreground ownership and numeric keypad availability before sending keys. No transcript is passed to a shell.

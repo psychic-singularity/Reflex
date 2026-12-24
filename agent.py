@@ -2,7 +2,8 @@ import asyncio
 import json
 from time import perf_counter as now
 
-from brain import local, unchanged
+import apps
+from brain import local, unchanged, normalize_command
 
 
 class Agent:
@@ -28,7 +29,7 @@ class Agent:
             await asyncio.sleep(max(0.001, 1/30 - (now() - start)))
 
     def submit(self, text, final, end=None):
-        text = text.strip()
+        text = normalize_command(text)
         if text.lower() == "stop":
             self.stop.set()
             return
@@ -121,12 +122,30 @@ class Agent:
             if version != self.version or self.stop.is_set():
                 continue
             valid = valid and window and window == self.desktop.focus() and now()-self.created < 3
-            if valid and self.live:
+            result = None
+            if valid and action[0] in ("open", "close", "calculate"):
+                self.route = "apps"
+                try:
+                    result = await apps.perform(self.desktop, action, window, self.live,
+                        lambda: version == self.version and not self.stop.is_set())
+                except Exception as error:
+                    result = "App error " + type(error).__name__
+                if version != self.version or self.stop.is_set():
+                    continue
+                valid = result.startswith(("Preview ", "Launch requested", "Close requested", "Calculation sent"))
+            elif valid and self.live:
                 self.desktop.send(action, window)
+            if not valid and result is None:
+                if action[0] != "skip":
+                    result = "Target changed or expired"
+                elif self.route == "local":
+                    result = "Unsupported phrase"
+                else:
+                    result = "No safe unique target"
             elapsed = round((now()-self.end)*1000) if self.end else None
             self.completed.set()
             if self.report:
-                self.report("Sent" if valid and self.live else "Preview" if valid else "Skipped",
+                self.report(result or ("Sent" if self.live else "Preview"),
                             self.route, elapsed)
             print(json.dumps(dict(mode=self.mode, action=action[0], calls=self.calls,
                 route=self.route, plan_ms=self.plan_ms,

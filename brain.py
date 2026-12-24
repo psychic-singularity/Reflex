@@ -4,6 +4,7 @@ import io
 import json
 import re
 
+from apps import request
 from PIL import ImageChops, ImageStat
 
 PROMPT = """Locate the single visible target requested by the user on this screenshot.
@@ -13,8 +14,17 @@ y from top, at the center of the target. Return {} if ambiguous, unsafe, destruc
 a purchase, a submission, or missing. Never invent a target. User request: """
 
 
+def normalize_command(text):
+    return re.sub(r"^(?:(?:can|could|would) you\s+)?(?:please\s+)?", "",
+                  text.strip(), flags=re.I)
+
+
 def local(text):
+    text = normalize_command(text)
     cmd = text.lower().strip().rstrip(".!?")
+    app = request(cmd)
+    if app:
+        return app
     if cmd in ("scroll down", "scroll up"):
         return ("scroll", 4 if cmd.endswith("up") else -4)
     if cmd in ("go back", "press enter", "press tab", "press escape", "press backspace"):
