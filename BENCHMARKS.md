@@ -207,3 +207,7 @@ Five explicit free image-to-text IDs each received the same eight synthetic task
 Both usable replies identified Particle AI and the exact requested model. Both located the blue control correctly, in 587 and 1719 ms. The two-response median was 1153 ms. Only 1/40 requests returned a correct result within one second. No other task produced a usable reply. Accuracy on labels, corrections and missing targets remains unknown. Errors and timeouts measure availability, not wrong predictions. This run provides no evidence for switching the main benchmark to a free OpenRouter endpoint.
 
 Run python -m benchmarks.openrouter_probe from the repository root with OPENROUTER_API_KEY in .env and an unused runs/openrouter-screen.csv path. The available free catalog and endpoint availability may change.
+
+## Generic planner verification
+
+The optional generic planner has no live timing or success-rate measurements yet. Offline suite after its addition: 43 tests passed in 3.304 seconds, using fake input for the new route. No new provider calls, microphone capture or desktop dispatch occurred. Earlier single-action results must not be used as planner performance claims.

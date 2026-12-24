@@ -6,6 +6,7 @@ from pathlib import Path
 import tkinter as tk
 from apps import installed
 from brain import local
+from planner import next_action
 
 from main import Agent, Desktop, httpx, listen, load_dotenv, locate, user
 
@@ -35,6 +36,7 @@ async def run():
     quit_now = asyncio.Event()
     live = tk.BooleanVar()
     cloud = tk.BooleanVar()
+    tasks = tk.BooleanVar()
     root.protocol("WM_DELETE_WINDOW", quit_now.set)
 
     def line(text, size=10):
@@ -50,7 +52,7 @@ async def run():
     settings = tk.Frame(root, bg="#102034")
     settings.pack(fill="x")
     for text, flag in [("Live clicks and typing", live),
-                       ("Gemini fallback", cloud)]:
+                       ("Gemini fallback", cloud), ("Multi-step tasks", tasks)]:
         tk.Checkbutton(settings, text=text, variable=flag, font=("Segoe UI", 10),
                        fg="white", bg="#102034", selectcolor="#215572").pack(side="left")
     line("Audio goes to Deepgram. Gemini sends the full primary display.")
@@ -79,14 +81,19 @@ async def run():
             return await locate(client, os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"),
                                 os.environ["GEMINI_API_KEY"], text, image, stream)
 
+        async def planner(goal, image, history):
+            return await next_action(client, os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"),
+                                     os.environ["GEMINI_API_KEY"], goal, image, history)
+
         async def session():
-            if not os.getenv("DEEPGRAM_API_KEY") or (cloud.get() and not os.getenv("GEMINI_API_KEY")):
+            if not os.getenv("DEEPGRAM_API_KEY") or ((cloud.get() or tasks.get()) and not os.getenv("GEMINI_API_KEY")):
                 info.config(text="Missing API key. Update .env and restart.")
                 return
             if live.get():
                 import pyautogui
             agent = Agent(desktop, vision if cloud.get() else None, "hybrid", live.get(), report,
-                          interpret if cloud.get() else None)
+                          interpret if cloud.get() else None,
+                          planner=planner if tasks.get() else None)
             for widget in settings.winfo_children():
                 widget.config(state="disabled")
             button.config(text="Pause", command=agent.stop.set)

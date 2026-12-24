@@ -37,3 +37,9 @@ flowchart TD
 - **Sequential** waits for final speech, captures on demand and reads a full vision response. **Concurrent** starts from the latest available image and can consume the first complete streamed answer. Both bypass the Hybrid control lookup.
 - Browser parsing precedes generic app lookup. A recognized search uses the registered browser and checks the address field before submission. Optional text classification waits for final speech.
 - The [benchmark](../BENCHMARKS.md) replaces microphone input with timed events and global dispatch with verified window-local clicks. Pacing adds waiting time between trials only.
+
+## Generic multi-step requests
+
+Enable Multi-step tasks in the panel, or use `python main.py --planner --command "write a greeting in the focused editor"` for a preview. Add `--live` only when ready to execute against disposable content.
+
+Final transcript → fresh screenshot → Gemini next-action decision → schema validation → stop/version/focus and fresh-screen checks → input → observe again → next decision. Completion, uncertainty, changed focus, cancellation, timeout or a step limit ends the loop. Preview stops before the first input. All actions use the same desktop adapter without per-app rules. A foreground change requires another instruction.

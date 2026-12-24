@@ -9,7 +9,8 @@ from brain import local, unchanged, normalize_command
 
 
 class Agent:
-    def __init__(self, desktop, locate, mode, live, report=None, interpret=None):
+    def __init__(self, desktop, locate, mode, live, report=None, interpret=None, planner=None):
+        self.planner = planner
         self.interpret = interpret
         self.report = report
         self.desktop, self.locate = desktop, locate
@@ -60,6 +61,12 @@ class Agent:
 
     async def plan(self, version, text, immediate):
         try:
+            if self.planner is not None:
+                from planner import run_task
+                await self.finalized.wait()
+                if version == self.version and not self.stop.is_set():
+                    await run_task(self, version, text)
+                return
             started = now()
             window = self.window
             if not immediate:

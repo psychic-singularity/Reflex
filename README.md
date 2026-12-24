@@ -89,3 +89,9 @@ Omit `--command` for voice. Typed commands skip speech recognition. The console 
 - **Timed out** or **Target changed or expired** — Check connectivity, keep the target still and repeat only after verifying the current screen.
 
 See [runtime flow](docs/FLOW.md), [known issues and fixes](docs/BUGS.md), [development history](docs/PROGRESS.md) and [project goals](TARGET.md).
+
+### Generic multi-step tasks
+
+Enable **Multi-step tasks** in the voice panel (requires GEMINI_API_KEY), then focus the target app before speaking. The planner observes the screen and chooses one generic action at a time. Live input remains a separate opt-in.
+
+CLI preview: `python main.py --planner --command "write a greeting in the focused editor"`. Add `--live` to execute. Preview pauses before its first action. Tasks stop on foreground changes, uncertainty, timeout, or after 20 decisions. New instructions replace the current task; stop/F8 interrupts it. No application-specific rules are used by this route. Live reliability has not yet been measured.

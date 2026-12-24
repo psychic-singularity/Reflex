@@ -12,6 +12,7 @@ from PIL import Image
 
 from agent import Agent
 from brain import locate
+from planner import next_action
 from speech import listen
 
 user = ctypes.windll.user32
@@ -59,6 +60,8 @@ class Desktop:
                 gui.hotkey("alt", "left")
             else:
                 gui.press(value)
+        elif kind == "hotkey":
+            gui.hotkey(*value)
         elif kind == "type":
             for char in value:
                 if user.GetAsyncKeyState(0x77) or self.focus() != window:
@@ -82,6 +85,8 @@ async def run(args):
     voice = os.getenv("DEEPGRAM_API_KEY")
     if not args.command and not voice:
         raise SystemExit("Set DEEPGRAM_API_KEY in .env or use --command")
+    if getattr(args, "planner", False) and not key:
+        raise SystemExit("Set GEMINI_API_KEY in .env to enable the planner")
     if not key:
         print("No Gemini key. Cloud vision fallback disabled.")
     if args.live:
@@ -99,8 +104,13 @@ async def run(args):
             return await locate(client, os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"),
                                 key, text, image, stream)
 
+        async def planner(goal, image, history):
+            return await next_action(client, os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"),
+                                     key, goal, image, history)
+
         agent = Agent(Desktop(args.mode == "hybrid"), vision, args.mode, args.live,
-                      interpret=interpret if key and args.mode == "hybrid" else None)
+                      interpret=interpret if key and args.mode == "hybrid" else None,
+                      planner=planner if key and getattr(args, "planner", False) else None)
         jobs = [asyncio.create_task(agent.execute()), asyncio.create_task(monitor(agent))]
         if args.mode != "sequential":
             jobs.append(asyncio.create_task(agent.observe()))
@@ -130,6 +140,7 @@ async def run(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=["sequential", "concurrent", "hybrid"], default="hybrid")
+    parser.add_argument("--planner", action="store_true", help="Screen-grounded multi-step tasks; requires Gemini")
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--command", help="One instruction without microphone input")
     try:

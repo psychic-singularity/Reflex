@@ -54,3 +54,13 @@ A scoped page click searches within the active document and separates UI labels 
 
 The separate benchmark adapter replays timed Deepgram events, captures a dedicated native controls window and checks the resulting state after a local click message. It substitutes window-local focus and input for global OS dispatch. See BENCHMARKS.md for the exact measurement boundary.
 The paced benchmark wrapper schedules complete trials and leaves draft cancellation, speech timing and model execution within each trial unchanged. Its offline comparison checks trial identity and cooldowns.
+
+## Generic task planner
+
+`planner.py` adds an optional screen-grounded feedback loop shared by the CLI and panel. Enable `--planner` or the panel's Multi-step tasks checkbox; Gemini credentials are required. This route handles all finalized requests without calling app or browser handlers. Existing modes remain available when the planner is disabled.
+
+Each inference receives the goal, a fresh screenshot and bounded action history, then returns exactly one validated click, type, key, allowlisted hotkey, scroll, wait, done or blocked action. No application-name branches, title matching or fixed target coordinates are added. The executor recaptures before input, checks click patch stability and window ownership, and checks exact screen equality before keyboard input. It observes again after dispatch; completion and semantic progress are assessed by the model, not proven by pixel comparison.
+
+New speech cancels the previous task. Final speech gates all planner requests. Stop and version are checked after asynchronous work. Foreground changes stop the task, including intentionally opened windows; issue a fresh instruction in the new window. Limits are 20 decisions, 90 seconds and eight seconds per inference. Preview shows only the next action and pauses because an unexecuted step cannot be verified. Failures report their type without logging goals, text or screenshots. Screenshots are sent to Gemini only on an active task.
+
+The model is instructed to block consequential actions, terminal use and credentials. The action schema limits input syntax, but cannot prove the safety of arbitrary visible UI interactions. Live input stays opt-in. No live reliability measurements exist for this new route; earlier benchmarks describe the older route.

@@ -49,3 +49,12 @@ Updated the setup guide, mode comparison, runtime diagram and benchmark summary.
 ## Dialog wording
 
 Removed the web-search and new-tab hint from the voice controller. The stop instruction remains visible. Browser commands remain available.
+
+## Unsupported-command diagnosis
+Read-only code review found that unmatched phrases return skip before screenshot grounding; the optional language interpreter only accepts browser searches and tabs. There is no general multi-step task planner. Unsupported phrase is distinct from missing or ambiguous targets. No runtime code changed. Offline tests and live checks were not run for this review.
+
+## Generic planner implementation
+
+Added planner.py and wired an optional Multi-step tasks panel setting and CLI --planner flag. All requests on this route use screenshot-grounded next actions rather than application handlers. Added restricted hotkey dispatch to the shared desktop adapter. Preview stops at the first action; live tasks reobserve between steps and stop on changed focus. No new dependencies.
+
+Offline: python -m unittest discover -s tests passed 43 tests (3.304 seconds), including nine planner regressions with fake desktop/model input. Live: no microphone, desktop execution or provider requests performed. Semantic progress and completion depend on Gemini; foreground transitions require a fresh instruction. Existing benchmark results do not measure this route.
