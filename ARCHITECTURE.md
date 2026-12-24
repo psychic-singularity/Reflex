@@ -19,3 +19,4 @@ A unique visible, enabled control yields its runtime ID and bounding rectangle. 
 Before dispatch the executor repeats the lookup in parallel with capture. It requires identical identity and bounds, a point belonging to the foreground window and the usual image and intent checks. A failed recheck rejects the action. UI Automation supplies coordinates only. It never invokes a control directly.
 
 This path avoids model inference for matched labels but cannot determine whether an action is safe from its name alone. Preview remains the default. The 250 ms budget is provisional.
+The Windows panel runs the same hybrid agent with an optional vision callback. Both preview and live input report status through an in-memory callback. Each Start creates a new agent and speech session. Only the panel defaults to disabling vision fallback.

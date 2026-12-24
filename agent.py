@@ -6,7 +6,8 @@ from brain import local, unchanged
 
 
 class Agent:
-    def __init__(self, desktop, locate, mode, live):
+    def __init__(self, desktop, locate, mode, live, report=None):
+        self.report = report
         self.desktop, self.locate = desktop, locate
         self.mode, self.live = mode, live
         self.latest = self.task = self.frame = self.action = None
@@ -83,6 +84,8 @@ class Agent:
                     return
                 if not window or window != self.desktop.focus():
                     action = ("skip",)
+                if action is None and self.locate is None:
+                    action = ("skip",)
                 if action is None:
                     route = "vision"
                     self.calls += 1
@@ -94,6 +97,8 @@ class Agent:
                 if self.final:
                     self.ready.set()
         except Exception as exc:
+            if self.report:
+                self.report("Plan failed", type(exc).__name__, None)
             print("Plan failed", type(exc).__name__, getattr(getattr(exc, "response", None), "status_code", ""))
 
     async def execute(self):
@@ -120,6 +125,9 @@ class Agent:
                 self.desktop.send(action, window)
             elapsed = round((now()-self.end)*1000) if self.end else None
             self.completed.set()
+            if self.report:
+                self.report("Sent" if valid and self.live else "Preview" if valid else "Skipped",
+                            self.route, elapsed)
             print(json.dumps(dict(mode=self.mode, action=action[0], calls=self.calls,
                 route=self.route, plan_ms=self.plan_ms,
                 status=("sent" if self.live else "preview") if valid else "rejected",

@@ -10,7 +10,7 @@ URL = ("wss://api.deepgram.com/v1/listen?model=nova-3&language=en-US"
        "&endpointing=250&punctuate=false")
 
 
-async def listen(key, submit):
+async def listen(key, submit, ready=None):
     loop = asyncio.get_running_loop()
     audio = asyncio.Queue(maxsize=50)
     overflow = False
@@ -58,6 +58,8 @@ async def listen(key, submit):
         with sd.RawInputStream(samplerate=16000, blocksize=800, dtype="int16",
                                channels=1, callback=callback):
             start = time.perf_counter()
+            if ready:
+                ready()
             print("Listening. Say stop or press F8 to exit.", flush=True)
             async with asyncio.TaskGroup() as tasks:
                 tasks.create_task(send())

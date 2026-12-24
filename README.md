@@ -35,3 +35,8 @@ Try "click the blank text area", "type hello world", "press enter", "scroll down
 This is experimental. Wrong clicks, accidental submissions and recognition errors remain possible. There is no confirmation dialog. Keep the target foreground and unobstructed. A rejected action requires a fresh instruction.
 
 See [target](TARGET.md), [flow](docs/FLOW.md), [architecture](ARCHITECTURE.md), [benchmarks](BENCHMARKS.md), [progress](docs/PROGRESS.md) and [bugs](docs/BUGS.md).
+
+## Interactive cross-app testing
+On Windows double-click Start Reflex.cmd after setup. The floating controller starts paused. Check Live clicks and typing for real input or leave it unchecked for preview. Press Start, focus the target on the primary monitor and wait for Listening. Speak one command at a time. F8, Pause or saying stop ends the session. Close the window to quit.
+
+Audio goes to Deepgram while listening. The optional Gemini fallback can send full primary-display screenshots and speech text for unresolved visual commands, including speculative requests. Keep it off for local UI Automation targeting. Avoid sensitive content and destructive commands. Move the panel away from the target. The readout gives the action status, route and estimated milliseconds since the last spoken word.

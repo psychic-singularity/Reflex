@@ -7,3 +7,4 @@
 5. Use Gemini for visual requests without an accessibility match. Sequential mode waits for the final transcript and full response.
 6. Wait for final speech before dispatch. Recheck accessibility identity and bounds in parallel with screen capture for UIA clicks. Check window ownership, pixels, focus, age and intent. Reject stale actions.
 7. Preview or send one action. Log the route, planning duration, cumulative Gemini calls and estimated latency.
+The optional panel starts paused. Start opens speech streaming. Pause, F8 or stop cancels the session. With Gemini disabled an unmatched visual target is skipped.
