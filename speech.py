@@ -55,7 +55,8 @@ async def listen(key, submit, ready=None):
     def callback(data, frames, timing, status):
         loop.call_soon_threadsafe(push, bytes(data) if not status else None)
 
-    async with connect(url, additional_headers={"Authorization": "Token " + key}) as ws:
+    async with connect(url, additional_headers={"Authorization": "Token " + key},
+                       open_timeout=20) as ws:
         if is_flux:
             handshake = json.loads(await asyncio.wait_for(ws.recv(), 8))
             if handshake.get("type") != "Connected":
