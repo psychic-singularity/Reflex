@@ -59,3 +59,13 @@ In a separate 12-task synthetic probe (no microphone or desktop input), `qwen/qw
 $env:PLANNER_PROVIDER="openrouter"
 .\.venv\Scripts\python.exe -m benchmarks.voice_e2e --recorded
 ```
+
+## Future improvements with paid APIs (non-local commands)
+
+The generic local fast-path already executes exact single-label clicks, scrolls, keys, and hotkeys with zero LLM calls (`27–47 ms` post-final). Paid APIs target the **non-local** path (spoken corrections, paraphrases, typing, and visual-only screenshots):
+
+- **Direct fast inference host (e.g., paid Cerebras or dedicated endpoint):** removes aggregator routing hops and slow-backend failovers. On OpenRouter we saw `181–291 ms` fast responses alongside `540–1,338 ms` tail spikes; a single low-latency host narrows that variance on corrections and paraphrases.
+- **Higher paid quotas and hedged fallback:** paid tiers avoid free-tier throttling (earlier unpaced Gemini runs saw HTTP 429s) and allow reliable fallback or request hedging without hitting per-minute limits.
+- **Persistent multimodal realtime session (WebRTC / WebSocket):** streaming live audio and video frames directly to one realtime model removes the separate Deepgram `speech_final` → HTTP planner hop, directly attacking the `~694–780 ms` finalization floor and enabling native barge-in / mid-sentence steering.
+- **Vision cropping and prompt caching:** pairing low-resolution foreground crops with prompt caching cuts payload upload size and inference time on unlabelled visual targets.
+- **Regional STT endpoints:** routing audio to the nearest speech-service region trims transport RTT on non-local turns. (Note: paid STT tiers alone do not remove the trailing-silence endpointing window needed to keep zero wrong clicks on spoken corrections.)
