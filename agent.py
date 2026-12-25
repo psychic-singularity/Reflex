@@ -9,6 +9,10 @@ from brain import normalize_command, unchanged
 from planner import validate
 
 
+def normalized_text(text):
+    return " ".join(text.strip().casefold().rstrip(".!?").split())
+
+
 class Agent:
     def __init__(self, desktop, planner, mode, live, report=None, *, clicks_only=False):
         self.desktop, self.planner, self.mode = desktop, planner, mode
@@ -17,6 +21,7 @@ class Agent:
         self.version = self.calls = 0
         self.final = False
         self.drafts = 0
+        self.draft_text = self.discarded_draft = None
         self.inference = asyncio.Lock()
         self.context_task = self.map_task = None
         self.text, self.route = "", "local"
@@ -41,15 +46,21 @@ class Agent:
         if self.final or not self.text:
             self.clear_context()
             self.drafts = 0
+            self.draft_text = self.discarded_draft = None
             self.window = self.desktop.focus()
-        if self.text != text or self.final:
+        same_intent = (not self.final and self.text and
+                       normalized_text(self.text) == normalized_text(text))
+        if self.final or (self.text != text and not same_intent):
+            if not self.final and self.draft_text:
+                self.discarded_draft = self.draft_text
+                self.draft_text = None
             self.completed.clear()
             self.finalized.clear()
             self.version += 1
             if self.task:
                 self.task.cancel()
             self.task = self.action = None
-            self.text = text
+        self.text = text
         self.final, self.end = final, end
         if final:
             self.finalized.set()
@@ -120,17 +131,18 @@ class Agent:
 
         # A control query and its image fallback belong to the same draft.
         started = False
-        async def ask(context):
+        async def ask(context, goal=text):
             nonlocal started
             async with self.inference:
                 if not current() or window != d.focus():
                     raise RuntimeError("Focus changed")
                 if not started and not self.final:
                     self.drafts += 1
+                    self.draft_text = goal
                 started = True
                 self.calls += 1
                 async with asyncio.timeout(8):
-                    return await self.planner(text, context)
+                    return await self.planner(goal, context)
 
         frame = None
         entries = []
@@ -151,6 +163,13 @@ class Agent:
         if not current() or window != d.focus():
             return "Focus changed"
         action, target = validate(raw, frame.size, entries)
+        # Keep literal casing and spacing when a draft differed only by punctuation/case.
+        if (action[0] == "type" and
+                text.strip().rstrip(".!?") != self.text.strip().rstrip(".!?")):
+            if not current() or window != d.focus():
+                return "Focus changed"
+            raw = await ask([name for name, _ in entries] if entries else frame, self.text)
+            action, target = validate(raw, frame.size, entries)
         self.action = action
         kind = action[0]
         if kind == "blocked" or (self.clicks_only and kind != "click"):

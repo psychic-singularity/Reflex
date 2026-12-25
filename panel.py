@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import tkinter as tk
 from apps import installed
-from planner import provider_config
+from planner import provider_config, warm_planner
 from main import Agent, Desktop, model_client, httpx, listen, load_dotenv, user
 
 load_dotenv(Path(__file__).with_name(".env"))
@@ -77,7 +77,7 @@ async def run():
         duration = f"  •  {ms} ms" if ms is not None else ""
         info.config(text=f"{result}  •  {route.upper()}{duration}")
 
-    async with httpx.AsyncClient(timeout=6) as client:
+    async with httpx.AsyncClient(timeout=8, limits=httpx.Limits(keepalive_expiry=120)) as client:
         async def session():
             try:
                 _, _, key_name = provider_config()
@@ -87,9 +87,8 @@ async def run():
             if not os.getenv("DEEPGRAM_API_KEY") or not os.getenv(key_name):
                 info.config(text="Missing API key. Update .env and restart.")
                 return
-            if live_input:
-                import pyautogui
-            agent = Agent(desktop, model_client(client), "hybrid", live_input, report)
+            agent = Agent(desktop, None, "hybrid", live_input, report)
+            agent.planner = model_client(client, lambda: agent.discarded_draft)
             live_button.config(state="disabled")
             button.config(text="Pause", command=agent.stop.set)
             status.config(text="Connecting… switch to your app", fg="#ffd180")
@@ -113,6 +112,7 @@ async def run():
                         agent.stop.set()
                     await asyncio.sleep(.025)
 
+            warm = asyncio.create_task(warm_planner(client))
             jobs = [asyncio.create_task(job) for job in (
                 listen(os.environ["DEEPGRAM_API_KEY"], submit, ready),
                 agent.observe(), guard())]
@@ -121,13 +121,14 @@ async def run():
                 for job in done:
                     job.result()
             finally:
+                warm.cancel()
                 agent.stop.set()
                 status.config(text="Stopping…", fg="#ffd180")
                 if agent.task:
                     jobs.append(agent.task)
                 for job in jobs:
                     job.cancel()
-                await asyncio.gather(*jobs, return_exceptions=True)
+                await asyncio.gather(*jobs, warm, return_exceptions=True)
                 live_button.config(state="normal")
                 button.config(text="Preview", command=lambda: start(False))
                 status.config(text="Paused • microphone off", fg="white")

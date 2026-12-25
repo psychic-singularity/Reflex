@@ -102,6 +102,28 @@ Hands-off rerun 1026683125 after replay fixes produced 8/9 verified clicks, zero
 
 Moved the recorded test to the existing separate Windows fixture process. Dropped the 150 ms draft delay and enabled early screenshot requests in hybrid mode. 43 offline tests passed. Nine live recorded trials all clicked correctly, three below one second. Median 1101 ms. See benchmarks/VOICE-E2E.md.
 
-## Endpointing test
+## Interim scheduling
 
-Compared 150 ms and 250 ms Deepgram endpointing on the same three recordings. The lower setting reduced STT finalization but had one Gemini timeout and slower successful total latency. 250 ms produced 3/3 correct actions. Keeping 250 ms. Three user-requested tests per setting are recorded in benchmarks/VOICE-E2E.md.
+Started context collection on the first interim and bounded planning to two speculative drafts per instruction. All 46 offline tests passed. No live runs.
+
+## Local latency
+
+Prepared Windows control filters on startup, reduced screenshot copying and skipped a redundant poll after successful app focus. Offline tests passed. No live speed measurement for this change.
+
+## Optional Cerebras planner
+
+Set PLANNER_PROVIDER=cerebras, CEREBRAS_API_KEY in .env and CEREBRAS_MODEL=qwen-3.8-27b. The selected provider handles both labels and screenshots through the existing HTTP client, prompt and action validator. Reasoning is disabled and responses are limited to 256 tokens. Gemini remains the default. No live provider test was run.
+
+## OpenRouter support
+
+Added OpenRouter Qwen selection through the existing planner and shared chat adapter. Offline transport tests cover labels, screenshots and incomplete replies. No live requests or latency claims.
+
+## Sub-second latency optimizations (reference: Aji-25/scogoai_challenge)
+
+Applied the key non-model-change wins observed in the reference repository while keeping the generic single-action pipeline and safety guards:
+- Fixed a draft-cancellation bug in `agent.py` where trailing punctuation or casing differences between interim and final transcripts cancelled in-flight speculative drafts; literal re-planning now applies only to `type` actions.
+- Passed `discarded_draft` context on spoken corrections so the planner resolves revisions to the last intended action.
+- Added Gemini `responseJsonSchema`, `mediaResolution: "MEDIA_RESOLUTION_LOW"` on screenshots, a shorter prompt, HTTP keep-alive (`keepalive_expiry=120`, timeout 8 s) and non-blocking `warm_planner()` TLS preconnect.
+- Reduced Nova-3 audio chunking from 50 ms to 20 ms (`blocksize=320`), exposed `DEEPGRAM_HOST` and `DEEPGRAM_ENDPOINTING`, and added optional Deepgram Flux v2 (`flux-general-en`) turn-taking with confidence-gated speculation.
+- Reused a thread-local `mss` capture handle and replaced hot-path `pyautogui` dispatch with direct Win32 `SendInput` (`ctypes`) while keeping F8 and foreground checks before every action.
+- Offline: `python -m unittest discover -s tests` passed 55 tests (6 new regressions) in 9.976 s; compile checks passed. Live: no microphone, desktop execution or provider requests were run (awaiting user consent).

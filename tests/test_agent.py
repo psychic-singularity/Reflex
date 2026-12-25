@@ -95,3 +95,51 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             await asyncio.wait_for(agent.task, 1)
         self.assertEqual(reports, ["Planner timed out", "Preview key"])
         desk.send.assert_not_called()
+
+    async def test_gemini_schema_media_res_and_discarded_draft(self):
+        seen = []
+        def reply(request):
+            seen.append(json.loads(request.content))
+            part = {"text": json.dumps({"action": "blocked"})}
+            return httpx.Response(200, json={"candidates": [{"content": {"parts": [part]}}]})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
+            await next_action(client, "gemini-3.1-flash-lite", "fake", "click eight",
+                              ["Seven", "Eight"], discarded="click seven")
+            await next_action(client, "gemini-3.1-flash-lite", "fake", "click blue",
+                              Image.new("RGB", (100, 100)))
+        controls_req, image_req = seen
+        self.assertIn("responseJsonSchema", controls_req["generationConfig"])
+        self.assertNotIn("mediaResolution", controls_req["generationConfig"])
+        self.assertIn("click seven", controls_req["systemInstruction"]["parts"][0]["text"])
+        self.assertIn("image", controls_req["generationConfig"]["responseJsonSchema"]["properties"]["action"]["enum"])
+        self.assertEqual(image_req["generationConfig"]["mediaResolution"], "MEDIA_RESOLUTION_LOW")
+        self.assertNotIn("image", image_req["generationConfig"]["responseJsonSchema"]["properties"]["action"]["enum"])
+
+    def test_speech_url_and_flux_ready(self):
+        from speech import flux_ready, stream_url
+        with patch.dict("os.environ", {"DEEPGRAM_HOST": "api.eu.deepgram.com",
+                                       "DEEPGRAM_ENDPOINTING": "150"}, clear=True):
+            url, is_flux = stream_url()
+            self.assertFalse(is_flux)
+            self.assertIn("api.eu.deepgram.com/v1/listen", url)
+            self.assertIn("endpointing=150", url)
+        with patch.dict("os.environ", {"DEEPGRAM_MODEL": "flux-general-en"}, clear=True):
+            url, is_flux = stream_url()
+            self.assertTrue(is_flux)
+            self.assertIn("/v2/listen?model=flux-general-en", url)
+        self.assertTrue(flux_ready({"event": "Update", "end_of_turn_confidence": 0.2,
+                                    "words": [{"confidence": 0.9}, {"confidence": 0.85}]}))
+        self.assertFalse(flux_ready({"event": "TurnResumed", "end_of_turn_confidence": 0.5,
+                                     "words": [{"confidence": 0.9}, {"confidence": 0.9}]}))
+        self.assertFalse(flux_ready({"event": "Update", "end_of_turn_confidence": 0.05,
+                                     "words": [{"confidence": 0.9}, {"confidence": 0.9}]}))
+
+    def test_sendinput_struct_size_and_vk(self):
+        import ctypes
+        from main import _INPUT, _vk_for
+        expected = 40 if ctypes.sizeof(ctypes.c_void_p) == 8 else 28
+        self.assertEqual(ctypes.sizeof(_INPUT), expected)
+        self.assertEqual(_vk_for("enter"), 0x0D)
+        self.assertEqual(_vk_for("a"), ord("A"))
+        with self.assertRaises(ValueError):
+            _vk_for("f99")

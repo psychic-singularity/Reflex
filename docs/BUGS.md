@@ -95,6 +95,24 @@ Hands-off rerun 1026683125 after replay fixes produced 8/9 verified clicks, zero
 
 A shared Tk and native fixture message loop delayed accessibility lookups to 1262–1624 ms and forced vision fallback. Reuse the independent native fixture process. The production worker now avoids queuing another map scan behind an unfinished scan. A missing map or image request starts speculative vision immediately. Offline tests verify early image requests, final gating and correction cancellation. Live lookups returned all three controls on every scan.
 
-## Endpointing test
+## Interim scheduling
 
-A three-clip test at 150 ms endpointing produced one timeout and two slower successes than 250 ms. This does not isolate endpointing as cause because Gemini timings varied widely. Keep 250 ms pending a larger paired comparison.
+The replacement counter did not gate inference and the input snapshot persisted across commands. Count actual speculative drafts and scope context to one instruction. Offline regressions cover repeated revisions, fresh focus across turns and clicks with a pending keyboard lookup.
+
+## Local latency
+
+App activation slept for a retry interval even after Windows granted focus. It now begins the stability check immediately on success. The offline restore and denied focus tests cover both paths.
+
+## Optional Cerebras planner
+
+Set PLANNER_PROVIDER=cerebras, CEREBRAS_API_KEY in .env and CEREBRAS_MODEL=qwen-3.8-27b. The selected provider handles both labels and screenshots through the existing HTTP client, prompt and action validator. Reasoning is disabled and responses are limited to 256 tokens. Gemini remains the default. No live provider test was run.
+
+## OpenRouter support
+
+OpenRouter previously could not be selected. Added its endpoint, key, model and reasoning options. Offline checks cover configuration, payloads and rejecting truncated responses.
+
+## Speculative draft cancelled on punctuation or casing
+
+Cause: `agent.py` compared raw strings (`self.text != text`) and always incremented `version` when `final` arrived, cancelling in-flight drafts whenever Deepgram added trailing punctuation or capitalization.
+
+Fix: compare normalized text while waiting on a draft so matching finals reuse the in-flight plan, and re-plan only when a `type` action's literal text differs beyond trailing punctuation. Also track `discarded_draft` across revisions within the same utterance. Regression tests in `tests/test_planner.py` cover click draft reuse, literal typing re-plan and discarded-draft recording.

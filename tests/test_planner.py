@@ -338,3 +338,53 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
         await agent.task
         self.assertFalse(self.desktop.sent)
         self.assertIn("Cannot verify keyboard focus", self.reports)
+
+    async def test_final_punctuation_or_case_reuses_draft_for_click(self):
+        started = asyncio.Event()
+        async def plan(goal, context):
+            started.set()
+            return {"action": "click", "id": 0}
+        agent = self.mapped(plan)
+        agent.submit("click seven", False)
+        await asyncio.wait_for(started.wait(), 1)
+        agent.submit("Click seven.", True)
+        await agent.task
+        self.assertEqual(agent.calls, 1)
+        self.assertEqual(self.desktop.sent, [("click", 50, 50)])
+
+    async def test_final_case_change_replans_literal_typing(self):
+        seen = []
+        async def plan(goal, context):
+            seen.append(goal)
+            return {"action": "type", "text": "hello world" if len(seen) == 1 else "Hello World"}
+        agent = self.mapped(plan)
+        agent.submit("type hello world", False)
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        agent.submit("type Hello World.", True)
+        await agent.task
+        self.assertEqual(seen, ["type hello world", "type Hello World."])
+        self.assertEqual(self.desktop.sent, [("type", "Hello World")])
+
+    async def test_discarded_draft_recorded_on_revision(self):
+        started = asyncio.Event()
+        seen = []
+        async def plan(goal, context):
+            seen.append((goal, agent.discarded_draft))
+            if goal == "click seven":
+                started.set()
+                await asyncio.Event().wait()
+            return {"action": "click", "id": 0}
+        agent = self.mapped(plan)
+        agent.submit("click seven", False)
+        await asyncio.wait_for(started.wait(), 1)
+        old = agent.task
+        agent.submit("click eight", False)
+        await asyncio.gather(old, return_exceptions=True)
+        agent.submit("Click eight.", True)
+        await agent.task
+        self.assertEqual(seen[1], ("click eight", "click seven"))
+        # Next turn clears discarded draft.
+        agent.submit("click seven", True)
+        await agent.task
+        self.assertIsNone(agent.discarded_draft)

@@ -73,7 +73,9 @@ async def main():
         if not recorded:
             await asyncio.wait_for(start.wait(),120)
         desktop = Safe()
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(timeout=8, limits=httpx.Limits(keepalive_expiry=120)) as client:
+            from planner import warm_planner
+            await warm_planner(client)
             reports = []
             def report(status,route,elapsed):
                 reports.append((status,route,elapsed))
@@ -89,7 +91,6 @@ async def main():
                     if not ok: print("guard_rejected", action[0], "mapped",bool(target),
                                      "focus_same",desktop.focus()==window,flush=True)
                     return ok
-            model = model_client(client)
             requests = []
             lookups = []
             scan = desktop.accessibility.controls
@@ -109,6 +110,7 @@ async def main():
                 finally:
                     item["ms"] = round((now()-started)*1000)
             agent = Probe(desktop,measured,"hybrid",True,report,clicks_only=True)
+            model = model_client(client, lambda: agent.discarded_draft)
             armed = False
             final_at = None
             def submit(text,final,end):
