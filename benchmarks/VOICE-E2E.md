@@ -23,3 +23,32 @@ Successful speech-end-to-action times were 1820, 2289, 1783, 1570, 1775, 2121, 1
 All eight successes used screenshot fallback and one model call each. The session recovered between commands, but a foreground failure remains. This does not prove general desktop reliability. No keyboard or scroll action was exercised in this live run.
 
 An intervening aborted rerun lost initial window focus and later received Deepgram NET0001 because the recording feeder stopped sending samples after EOF. The harness now maps the Tk window before selecting native fixture focus and continues sending silence until cancellation. These were test-harness changes, not production fixes. The Windows adapter is now restricted to exposing the fixture as a usable foreground. Raw diagnostic attempts remain preserved.
+
+## Early inference and separate native control process
+
+Run 1027057888 replayed the same nine recorded commands with live Deepgram, Gemini and global clicks constrained to disposable buttons. The earlier harness hosted the buttons on the Tk event loop. An isolated diagnostic took 1262–1624 ms to return three controls there, exceeding the 250 ms lookup budget. This run uses the existing separate native fixture process to service Windows messages. The agent also starts drafting immediately on two words. Both changes affect the comparison.
+
+| Trial | Scene | STT final (ms) | After final (ms) | Total (ms) | Gemini requests (ms) |
+|---|---|---:|---:|---:|---|
+| 1 | label | 723 | 379 | 1101 | 564 |
+| 2 | motion | 717 | 228 | 945 | 472 |
+| 3 | correction | 711 | 442 | 1153 | 466, 381 |
+| 4 | label | 727 | 506 | 1233 | 711 |
+| 5 | motion | 729 | 311 | 1040 | 586 |
+| 6 | correction | 725 | 492 | 1217 | 816, 444 |
+| 7 | label | 759 | 208 | 968 | 449 |
+| 8 | motion | 705 | 241 | 947 | 455 |
+| 9 | correction | 729 | 555 | 1283 | 808, 480 |
+
+All nine attempts activated the intended button, including all three corrections. Three of nine took under a second. Median 1101 ms, range 945–1283 ms. All first requests started on partial transcripts. Each correction required a replacement request. Every lookup returned three controls. The live run exercised no screenshot fallback. Early image inference and cancellation were checked offline with fake input. Speech end uses Deepgram's word timestamp and dispatch is timed after input returns. The test adapter skips keyboard and pointer context lookup and masks unrelated windows. These timings cannot establish normal panel performance or rule out intermittent failures elsewhere.
+
+## Endpointing comparison on three repeated clips
+
+Both runs used the same recorded seven, animated seven and spoken correction clips, live Deepgram and Gemini, and the same fixture controls.
+
+| Endpointing | Correct | STT median | Total median | Total results (ms) | Gemini timeout |
+|---|---:|---:|---:|---|---:|
+| 150 ms | 2/3 | 627 ms | 1865 ms (successful only) | timeout, 1865, 3734 | 1 |
+| 250 ms | 3/3 | 720 ms | 1371 ms | 1371, 1363, 1850 | 0 |
+
+The 150 ms setting shortened speech finalization in these three samples. Gemini response times were 8013 ms, 1276 ms and 1088 plus 3021 ms for correction. At 250 ms Gemini took 653 ms, 807 ms and 470 plus 1032 ms. This tiny adjacent comparison is dominated by observed provider variance and cannot show endpointing caused the Gemini difference. It also gives no evidence that lowering endpointing improves total latency. Keep 250 ms until a larger paired run indicates otherwise. Both sets are in runs/voice-e2e.jsonl.

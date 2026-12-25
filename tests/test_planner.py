@@ -66,10 +66,10 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
         await a.task
         self.assertFalse(self.desktop.sent)
 
-    async def test_partial_waits_for_final_and_correction_cancels(self):
+    async def test_one_word_partial_waits_for_final_and_correction_cancels(self):
         async def planner(*args): return {'action': 'key', 'key': 'tab'}
         a = self.setup_agent(planner, False)
-        a.submit('first request', False)
+        a.submit('first', False)
         old = a.task
         await asyncio.sleep(0)
         self.assertEqual(a.calls, 0)
@@ -145,14 +145,14 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("No safe single action", self.reports)
         self.assertFalse(self.desktop.sent)
 
-    async def test_visual_fallback_requires_final(self):
+    async def test_early_visual_fallback_waits_to_dispatch(self):
         planner = AsyncMock(side_effect=[{"action":"image"}, {"action":"click","x":500,"y":500}])
         a = self.mapped(planner)
         a.submit("pick the blue one", False)
         async with asyncio.timeout(1):
-            while not a.calls:
+            while a.calls < 2:
                 await asyncio.sleep(.01)
-        self.assertEqual(a.calls, 1)
+        self.assertFalse(self.desktop.sent)
         a.submit("pick the blue one", True)
         await a.task
         self.assertIsInstance(planner.await_args.args[1], Image.Image)
@@ -166,18 +166,20 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.desktop.sent, [("scroll",-4)])
         planner.assert_awaited_once()
 
-    async def test_no_mapping_never_sends_early_image(self):
-        planner = AsyncMock(return_value={"action":"blocked"})
-        a = self.mapped(planner)
+    async def test_early_image_is_discarded_on_correction(self):
+        started = asyncio.Event()
+        async def plan(text, image):
+            self.assertIsInstance(image, Image.Image)
+            started.set()
+            return {"action":"click","x":500,"y":500} if text == "find the circle" else {"action":"blocked"}
+        a = self.mapped(plan)
         self.lookup.return_value = []
         a.submit("find the circle", False)
-        async with asyncio.timeout(1):
-            while not self.lookup.await_count:
-                await asyncio.sleep(.01)
-        planner.assert_not_awaited()
-        a.submit("find the circle", True)
+        await asyncio.wait_for(started.wait(), 1)
+        self.assertFalse(self.desktop.sent)
+        a.submit("cancel the click", True)
         await a.task
-        self.assertIsInstance(planner.await_args.args[1], Image.Image)
+        self.assertEqual(a.calls, 2)
         self.assertFalse(self.desktop.sent)
 
     async def test_local_launch_from_panel_waits_for_final(self):

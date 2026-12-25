@@ -7,7 +7,7 @@ flowchart TD
     L -->|Unique match| A[Wait for final speech and verify focus]
     L -->|Other input| C[Read foreground controls]
     C -->|Usable list| M[Ask Gemini for a control ID or direct input]
-    C -->|Unavailable| I[After final speech use screenshot]
+    C -->|Unavailable| I[Use latest screenshot immediately]
     M -->|Needs visual context| I
     M -->|One action| A
     I --> A
@@ -16,7 +16,7 @@ flowchart TD
     G -->|No| R[Reject this command]
 ```
 
-In hybrid mode, “Click seven” can start a draft while the user speaks. A correction cancels the draft. Before clicking, Reflex checks the selected control again. A changed target cancels that instruction. The next instruction starts independently.
+In hybrid mode, “Click seven” can start a draft while the user speaks. If controls are missing or insufficient, screenshot inference can also start on partial speech. A correction cancels the draft. Before clicking, Reflex checks the selected control again. A changed target cancels that instruction. The next instruction starts independently.
 
 For keyboard commands the focused control must stay the same. For scrolling keep the pointer over the intended area. An unrelated animation does not block either check.
 

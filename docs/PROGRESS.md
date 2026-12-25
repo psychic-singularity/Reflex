@@ -97,3 +97,11 @@ At user request ran existing recordings through live Deepgram and Gemini with re
 The user subsequently reported typing during the test. The interruption count is confounded by that interaction and cannot establish unattended reliability. Successful timings are retained; no clean reliability claim is made.
 
 Hands-off rerun 1026683125 after replay fixes produced 8/9 verified clicks, zero wrong clicks and no model timeout. Successful median speech-end-to-action 1845 ms, range 1570–2743 ms. Median STT finalization 716.5 ms and post-final delay 1110.5 ms. One attempt had no usable foreground before any model request. All successes used vision. Keyboard and scrolling were not live-tested. See benchmarks/VOICE-E2E.md.
+
+## Early inference and accessibility rerun
+
+Moved the recorded test to the existing separate Windows fixture process. Dropped the 150 ms draft delay and enabled early screenshot requests in hybrid mode. 43 offline tests passed. Nine live recorded trials all clicked correctly, three below one second. Median 1101 ms. See benchmarks/VOICE-E2E.md.
+
+## Endpointing test
+
+Compared 150 ms and 250 ms Deepgram endpointing on the same three recordings. The lower setting reduced STT finalization but had one Gemini timeout and slower successful total latency. 250 ms produced 3/3 correct actions. Keeping 250 ms. Three user-requested tests per setting are recorded in benchmarks/VOICE-E2E.md.

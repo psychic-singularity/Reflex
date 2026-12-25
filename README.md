@@ -44,7 +44,7 @@ Edit the local `.env` file and restart Reflex after changes. Keep this file priv
 **Privacy and input.** While listening, audio goes to Deepgram. With Gemini enabled, a request can include the full primary display and command text, even during preview or an unfinished sentence. Services may charge for usage. Close sensitive content first. Live actions can type, submit searches or close windows without a confirmation dialog.
 
 1. Double-click **Start Reflex.cmd**. The panel opens paused.
-2. Press **Preview**, focus a visible target and wait for **Listening**. Gemini can receive an interim transcript and visible control names. Screenshots are sent only after final speech in the panel.
+2. Press **Preview**, focus a visible target and wait for **Listening**. Gemini can receive an interim transcript and visible control names. When labels are insufficient, a screenshot can also go to Gemini before you finish speaking. Input waits for the final transcript.
 3. Pause and choose **Start live** to enable input. Refocus your target and keep the panel clear of the controls.
 4. Speak one instruction at a time. Wait for the result before continuing. Press **F8**, click **Pause** or say **“stop”** to end listening.
 

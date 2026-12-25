@@ -16,7 +16,7 @@ from PIL import Image, ImageGrab
 from main import Agent, Desktop, model_client, httpx, load_dotenv, user
 from speech import listen
 from apps import request_focus
-from benchmarks.fixture import Controls
+from benchmarks.fixture import Fixture
 
 OUT = Path("runs/voice-e2e.jsonl")
 
@@ -31,20 +31,20 @@ async def main():
     start = asyncio.Event()
     tk.Button(root, text="Start microphone test", command=start.set).pack()
     root.update()
-    fixture = Controls()
+    fixture = Fixture()
     recorded = "--recorded" in sys.argv
     trials = [("label","Click seven", "7"), ("label","Click eight","8"),
               ("motion","Click seven","7"), ("label","Click seven, wait, click eight","8"),
               ("label","Click seven","7"), ("motion","Click eight","8")]
     if recorded:
-        trials = [(scene,clip,expected) for _ in range(3) for scene,clip,expected in
+        repeats = 1 if "--three" in sys.argv else 3
+        trials = [(scene,clip,expected) for _ in range(repeats) for scene,clip,expected in
                   [("label","seven","7"),("motion","seven","7"),("label","correction","8")]]
     run_id = str(int(now()*1000))
     active = True
     async def pump():
         while active:
             root.update()
-            fixture.animate() if fixture.scene == "motion" else None
             await asyncio.sleep(.015)
     ui = asyncio.create_task(pump())
     class Safe(Desktop):
@@ -89,7 +89,26 @@ async def main():
                     if not ok: print("guard_rejected", action[0], "mapped",bool(target),
                                      "focus_same",desktop.focus()==window,flush=True)
                     return ok
-            agent = Probe(desktop,model_client(client),"hybrid",True,report,clicks_only=True)
+            model = model_client(client)
+            requests = []
+            lookups = []
+            scan = desktop.accessibility.controls
+            async def measured_scan(window, size):
+                started = now()
+                items = await scan(window, size)
+                lookups.append([len(items), round((now()-started)*1000)])
+                return items
+            desktop.accessibility.controls = measured_scan
+            async def measured(text, context):
+                item = {"route": "controls" if isinstance(context, list) else "vision",
+                        "early": not agent.final}
+                requests.append(item)
+                started = now()
+                try:
+                    return await model(text, context)
+                finally:
+                    item["ms"] = round((now()-started)*1000)
+            agent = Probe(desktop,measured,"hybrid",True,report,clicks_only=True)
             armed = False
             final_at = None
             def submit(text,final,end):
@@ -99,6 +118,8 @@ async def main():
                     agent.submit(text,final,end)
             async def recording(clip):
                 import speech
+                if "--endpoint150" in sys.argv:
+                    speech.URL = speech.URL.replace("endpointing=250", "endpointing=150")
                 path = Path("runs/paired75") / (clip + ".wav")
                 with wave.open(str(path)) as wav:
                     if wav.getparams()[:3] != (1,2,16000):
@@ -133,6 +154,8 @@ async def main():
                 for index,(scene,phrase,expected) in enumerate(trials):
                     fixture.reset(scene,index)
                     reports.clear()
+                    requests.clear()
+                    lookups.clear()
                     desktop.sent = None
                     final_at = None
                     agent.completed.clear()
@@ -148,7 +171,7 @@ async def main():
                             pyautogui.click(10,90)
                             await asyncio.sleep(.2)
                     print("fixture_focus",desktop.focus()==fixture.h,flush=True)
-                    label.config(text=f"{index+1}/{len(trials)} • Say: {phrase}")
+                    label.config(text=f"{index+1}/{len(trials)} • {phrase}")
                     armed = True
                     deadline = now()+18 if recorded else now()+35
                     calls = agent.calls
@@ -166,7 +189,7 @@ async def main():
                     await asyncio.sleep(.15)
                     checked = [name for handle,name in fixture.buttons.items()
                                if user.SendMessageW(handle,0xf0,0,0)]
-                    row = dict(run_id=run_id,trial=index+1,source="recorded" if recorded else "microphone",scene=scene,expected=expected,
+                    row = dict(run_id=run_id,requests=requests,lookups=lookups,trial=index+1,source="recorded" if recorded else "microphone",scene=scene,expected=expected,
                         outcome=("correct" if sent and checked == [expected] and sent[1] == expected
                                  else "wrong" if sent else "no_action"),
                         dispatch_ms=round((sent[0]-agent.end)*1000) if sent and agent.end else None,

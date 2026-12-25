@@ -253,3 +253,11 @@ See benchmarks/VOICE-E2E.md for the nine-trial recorded-voice diagnostic. Four c
 The user subsequently reported typing during the test. The interruption count is confounded by that interaction and cannot establish unattended reliability. Successful timings are retained; no clean reliability claim is made.
 
 Hands-off rerun 1026683125 after replay fixes produced 8/9 verified clicks, zero wrong clicks and no model timeout. Successful median speech-end-to-action 1845 ms, range 1570–2743 ms. Median STT finalization 716.5 ms and post-final delay 1110.5 ms. One attempt had no usable foreground before any model request. All successes used vision. Keyboard and scrolling were not live-tested. See benchmarks/VOICE-E2E.md.
+
+## Early inference and accessibility rerun
+
+Run 1027057888 used the same recordings, a separate native fixture process and immediate speculative planning. 9/9 correct, 3/9 under one second, median 1101 ms (previously 1845 ms), range 945–1283 ms. The median target was missed by 101 ms. All first requests were early control-list requests. See [individual measurements](benchmarks/VOICE-E2E.md).
+
+## Endpointing test
+
+Three repeated recordings at 150 ms endpointing yielded one Gemini timeout and two correct actions with 1865/3734 ms latency. At 250 ms, all three clicked correctly in 1363–1850 ms. Speech finalization improved at 150 ms, but end-to-action did not. Provider variance dominates this tiny comparison. Keep the existing 250 ms default. Details in [voice end-to-end results](benchmarks/VOICE-E2E.md).

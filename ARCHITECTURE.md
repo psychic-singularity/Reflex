@@ -6,17 +6,17 @@ The panel and CLI create the same Agent. Each new transcript revision cancels pe
 
 | Mode | When planning starts | Context |
 |---|---|---|
-| Hybrid (default) | Stable partial or final | Windows controls first, screenshot after final speech if needed |
-| Concurrent | Stable partial or final | Latest screenshot |
+| Hybrid (default) | Two-word partial or final | Windows controls first, early screenshot if needed |
+| Concurrent | Two-word partial or final | Latest screenshot |
 | Sequential | Final speech | On-demand screenshot |
 
-Speech streams to Deepgram Nova-3. An interim transcript of at least two words can start a draft after 150 ms. A changed transcript discards the draft. At most one speculative Gemini request starts per turn. Final speech gates every dispatch. Concurrent and hybrid capture at a target of 30 FPS and replace the previous frame. Idle capture makes no Gemini calls.
+Speech streams to Deepgram Nova-3. An interim transcript of at least two words can start a draft immediately. A changed transcript discards the draft. One draft can include a control query followed by a screenshot request. If speech changes after a request starts, its replacement waits for final speech. Final speech gates every dispatch. Concurrent and hybrid capture at a target of 30 FPS and replace the previous frame. Idle capture makes no Gemini calls.
 
 ## Decision
 
 Explicit app launches wait for final speech and use a unique Windows Start menu entry. The panel preloads the inventory. Normal input requires another foreground window.
 
-Hybrid reads a cached Windows UI Automation list on a dedicated worker. It excludes disabled, offscreen and password controls. A timeout of 250 ms or over 100 candidates leads to screenshot fallback. Gemini sees numbered labels. Windows retains runtime IDs and bounds. If labels are insufficient, Gemini can request a screenshot. The panel masks itself. Each model request has an eight-second deadline.
+Hybrid reads a cached Windows UI Automation list on a dedicated worker. It excludes disabled, offscreen and password controls. A timeout of 250 ms or over 100 candidates leads to screenshot fallback. If an earlier COM scan is still running, skip queuing another scan. A missing recheck rejects a mapped click. Gemini sees numbered labels. Windows retains runtime IDs and bounds. If labels are insufficient, Gemini can request a screenshot. The panel masks itself. Each model request has an eight-second deadline.
 
 The planner validates a single JSON action. A model-selected application name must appear in the user's request. There is no task loop or automatic retry. Preview never sends input.
 

@@ -80,11 +80,6 @@ class Agent:
         panel = window == getattr(d, "panel", None)
         if launch or panel or self.drafted or len(text.split()) < 2:
             await self.finalized.wait()
-        elif not self.final:
-            try:
-                await asyncio.wait_for(self.finalized.wait(), .15)
-            except TimeoutError:
-                pass
         if not current() or window != d.focus():
             return "Focus changed"
         if launch and not self.clicks_only:
@@ -114,8 +109,6 @@ class Agent:
             if raw == {"action": "image"}:
                 entries = []
         if not entries:
-            if self.mode != "concurrent":
-                await self.finalized.wait()
             if not current():
                 return "Cancelled"
             self.route = "vision"

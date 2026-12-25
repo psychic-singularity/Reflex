@@ -26,6 +26,7 @@ class Accessibility:
     def __init__(self):
         self.worker = ThreadPoolExecutor(max_workers=1, initializer=comtypes.CoInitialize)
         self.client = None
+        self.pending = None
 
     def _connect(self):
         if self.client is None:
@@ -95,9 +96,12 @@ class Accessibility:
         return result
 
     async def controls(self, window, size):
-        work = asyncio.get_running_loop().run_in_executor(self.worker, self._controls, window, size)
+        # A timed-out COM call can still be running. Do not queue stale scans.
+        if self.pending is not None and not self.pending.done():
+            return []
+        self.pending = self.worker.submit(self._controls, window, size)
         try:
-            return await asyncio.wait_for(work, .25)
+            return await asyncio.wait_for(asyncio.wrap_future(self.pending), .25)
         except TimeoutError:
             return []
         except Exception as error:

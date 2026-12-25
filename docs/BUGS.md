@@ -90,3 +90,11 @@ End-to-end replay reproduced non-execution. The nine-trial repeat recorded two t
 The user subsequently reported typing during the test. The interruption count is confounded by that interaction and cannot establish unattended reliability. Successful timings are retained; no clean reliability claim is made.
 
 Hands-off rerun 1026683125 after replay fixes produced 8/9 verified clicks, zero wrong clicks and no model timeout. Successful median speech-end-to-action 1845 ms, range 1570–2743 ms. Median STT finalization 716.5 ms and post-final delay 1110.5 ms. One attempt had no usable foreground before any model request. All successes used vision. Keyboard and scrolling were not live-tested. See benchmarks/VOICE-E2E.md.
+
+## Early inference and accessibility rerun
+
+A shared Tk and native fixture message loop delayed accessibility lookups to 1262–1624 ms and forced vision fallback. Reuse the independent native fixture process. The production worker now avoids queuing another map scan behind an unfinished scan. A missing map or image request starts speculative vision immediately. Offline tests verify early image requests, final gating and correction cancellation. Live lookups returned all three controls on every scan.
+
+## Endpointing test
+
+A three-clip test at 150 ms endpointing produced one timeout and two slower successes than 250 ms. This does not isolate endpointing as cause because Gemini timings varied widely. Keep 250 ms pending a larger paired comparison.
