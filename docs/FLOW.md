@@ -6,7 +6,8 @@ flowchart TD
     V --> L{Explicit installed app launch?}
     L -->|Unique match| A[Wait for final speech and verify focus]
     L -->|Other input| C[Read foreground controls]
-    C -->|Usable list| M[Ask Gemini for a control ID or direct input]
+    C -->|Exact unique match, no correction/compound| A
+    C -->|Otherwise usable list| M[Ask planner for a control ID or direct input]
     C -->|Unavailable| I[Use latest screenshot immediately]
     M -->|Needs visual context| I
     M -->|One action| A

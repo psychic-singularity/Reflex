@@ -109,7 +109,8 @@ async def main():
                     return await model(text, context)
                 finally:
                     item["ms"] = round((now()-started)*1000)
-            agent = Probe(desktop,measured,"hybrid",True,report,clicks_only=True)
+            agent = Probe(desktop,measured,"hybrid",True,report,clicks_only=True,
+                          local_fast=("--no-local" not in sys.argv))
             model = model_client(client, lambda: agent.discarded_draft)
             armed = False
             final_at = None

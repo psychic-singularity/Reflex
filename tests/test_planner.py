@@ -388,3 +388,68 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
         agent.submit("click seven", True)
         await agent.task
         self.assertIsNone(agent.discarded_draft)
+
+    async def test_local_fast_exact_click_skips_model_and_revalidates(self):
+        plan = AsyncMock()
+        agent = self.mapped(plan)
+        agent.local_fast = True
+        self.entries = [("7", self.target)]
+        self.lookup.return_value = self.entries
+        agent.submit("click seven", False)
+        await asyncio.sleep(0.02)
+        self.assertFalse(self.desktop.sent)
+        agent.submit("Click seven.", True)
+        await agent.task
+        plan.assert_not_awaited()
+        self.assertEqual(self.desktop.sent, [("click", 50, 50)])
+        self.assertEqual(agent.route, "local")
+        # Moved target is still rejected on local fast path.
+        self.desktop.sent.clear()
+        self.lookup.side_effect = [self.entries, [("7", SimpleNamespace(center=(80, 50), identity=1))]]
+        agent.submit("click 7", True)
+        await agent.task
+        self.assertFalse(self.desktop.sent)
+        self.assertIn("Target changed or expired", self.reports)
+
+    async def test_local_fast_correction_ambiguous_compound_and_negation_use_model(self):
+        for phrase in ("click seven, actually click eight", "click seven wait click eight",
+                       "click seven then type hi", "don't click seven", "click the blue button"):
+            plan = AsyncMock(return_value={"action": "blocked"})
+            agent = self.mapped(plan)
+            agent.local_fast = True
+            self.lookup.return_value = [("7", self.target), ("8", SimpleNamespace(center=(80, 50), identity=2))]
+            agent.submit(phrase, True)
+            await agent.task
+            self.assertGreaterEqual(plan.await_count, 1, phrase)
+            self.assertFalse(self.desktop.sent, phrase)
+        # Duplicate label must fall through to the model.
+        plan = AsyncMock(return_value={"action": "blocked"})
+        agent = self.mapped(plan)
+        agent.local_fast = True
+        self.lookup.return_value = [("7", self.target), ("7", SimpleNamespace(center=(80, 50), identity=2))]
+        agent.submit("click seven", True)
+        await agent.task
+        self.assertEqual(plan.await_count, 1)
+        self.assertFalse(self.desktop.sent)
+
+    async def test_local_fast_scroll_key_hotkey_and_clicks_only(self):
+        for phrase, expected in (("scroll down", ("scroll", -4)),
+                                 ("scroll up 2", ("scroll", 2)),
+                                 ("press tab", ("key", "tab")),
+                                 ("ctrl a", ("hotkey", ("ctrl", "a")))):
+            plan = AsyncMock()
+            agent = self.mapped(plan)
+            agent.local_fast = True
+            agent.submit(phrase, True)
+            await agent.task
+            plan.assert_not_awaited()
+            self.assertEqual(self.desktop.sent, [expected], phrase)
+        # clicks_only never dispatches scroll/key/hotkey locally.
+        plan = AsyncMock(return_value={"action": "scroll", "amount": -4})
+        agent = self.mapped(plan)
+        agent.local_fast = True
+        agent.clicks_only = True
+        agent.submit("scroll down", True)
+        await agent.task
+        self.assertEqual(plan.await_count, 1)
+        self.assertFalse(self.desktop.sent)

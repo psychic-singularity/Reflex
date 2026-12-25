@@ -182,7 +182,8 @@ async def run(args):
         def report(result, route, ms):
             print(f"{result} • {route} • {ms} ms", flush=True)
 
-        agent = Agent(Desktop(), None, args.mode, args.live, report)
+        agent = Agent(Desktop(), None, args.mode, args.live, report,
+                      local_fast=(args.mode == "hybrid"))
         agent.planner = model_client(client, lambda: agent.discarded_draft)
         jobs = [asyncio.create_task(monitor(agent))]
         if args.mode != "sequential":

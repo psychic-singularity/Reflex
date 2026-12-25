@@ -116,3 +116,9 @@ OpenRouter previously could not be selected. Added its endpoint, key, model and 
 Cause: `agent.py` compared raw strings (`self.text != text`) and always incremented `version` when `final` arrived, cancelling in-flight drafts whenever Deepgram added trailing punctuation or capitalization.
 
 Fix: compare normalized text while waiting on a draft so matching finals reuse the in-flight plan, and re-plan only when a `type` action's literal text differs beyond trailing punctuation. Also track `discarded_draft` across revisions within the same utterance. Regression tests in `tests/test_planner.py` cover click draft reuse, literal typing re-plan and discarded-draft recording.
+
+## OpenRouter scroll sign and compound-block probe
+
+Cause: the shortened `PROMPT` caused OpenRouter `qwen/qwen3.8-27b` (reasoning disabled) to return `{"action":"scroll","amount":4}` for `"scroll down"` and `{"action":"click","id":0}` for `"click seven then type hello"`.
+
+Fix: restored explicit examples in `planner.py` (`positive=up (e.g. 4), negative=down (e.g. -4)` and explicit compound blocking). Re-probing moved the synthetic 12-task suite from 10/12 to 11/12 (`scroll_down` fixed at 212 ms); `compound_block` still returned the first click on `qwen/qwen3.8-27b` with reasoning disabled and remains a documented open limit. The generic `local_match()` fast-path rejects compound/correction/negation words and never executes them locally.

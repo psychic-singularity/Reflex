@@ -87,7 +87,7 @@ async def run():
             if not os.getenv("DEEPGRAM_API_KEY") or not os.getenv(key_name):
                 info.config(text="Missing API key. Update .env and restart.")
                 return
-            agent = Agent(desktop, None, "hybrid", live_input, report)
+            agent = Agent(desktop, None, "hybrid", live_input, report, local_fast=True)
             agent.planner = model_client(client, lambda: agent.discarded_draft)
             live_button.config(state="disabled")
             button.config(text="Pause", command=agent.stop.set)

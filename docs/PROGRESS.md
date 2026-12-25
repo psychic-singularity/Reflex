@@ -140,3 +140,10 @@ User approved live recorded-voice fixture runs (`benchmarks/voice_e2e.py --recor
 - `1059668849` (Nova-3 250 ms, OpenRouter `sort=latency`): 9/9 correct, 0 wrong, 0 timeouts, 3/9 < 1 s (750, 750, 998 ms correction), median 1,299 ms (750–1,858), STT median 705 ms, post-final median 557 ms.
 - Offline after `planner.py` edit: `python -m unittest discover -s tests` passed 55/55 tests in 9.862 s.
 - Attempted `DEEPGRAM_EOT=0.3` with Flux v2: rejected HTTP 400 (Deepgram Flux requires `eot_threshold >= 0.5`).
+
+## Generic local fast-path and sub-second recorded-voice median
+
+- OpenRouter `qwen/qwen3.8-27b` 12-task synthetic probe initially scored 10/12 (`scroll_down` returned `+4` instead of `-4`; `compound_block` returned `click` instead of `blocked`). Clarified both rules in `planner.py` `PROMPT`. Re-run scored **11/12** (`scroll_down` fixed at 212 ms, `escalate_visual` 190 ms, `vision_blue` 291 ms dead center, `open_app` 233 ms, `type_text` 401 ms; `compound_block` remained a non-reasoning model limitation).
+- Added a generic exact-match `local_match()` fast-path in `agent.py` (enabled via `local_fast=True` in `main.py`, `panel.py`, and `benchmarks/voice_e2e.py`; default `False` keeps pure-model tests/baselines isolated). Zero app names, hardcoded labels, window titles or fixed coordinates. Guards reject compounds, negations, corrections and duplicates; spoken digits zero–nine normalize generically; every click still waits for final speech and runs full UIA + 64×48 pixel + ownership revalidation.
+- Offline: `python -m unittest discover -s tests` passed **58/58 tests** in 9.921 s (3 new fast-path test groups) and `py_compile` passed.
+- Live recorded-voice run `1060050094` (Nova-3 250 ms, OpenRouter `sort=latency`, `local_fast=True`, disposable native buttons): **9/9 correct, 0 wrong clicks, 0 timeouts, 6/9 under 1 s, median 784 ms** (range 721–2,087 ms; all 6 label/motion clicks dispatched locally in **721–822 ms** with 27–47 ms post-final and 0 LLM calls; all 3 spoken corrections fell through cleanly to OpenRouter with 1 LLM call each in 1,287, 1,405 and 2,087 ms). Total LLM calls: **3** across 9 trials.

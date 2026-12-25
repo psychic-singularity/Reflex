@@ -16,7 +16,11 @@ Speech streams to Deepgram Nova-3 (`blocksize=320`, 20 ms chunks; configurable `
 
 Explicit app launches wait for final speech and use a unique Windows Start menu entry. The panel preloads the inventory. Normal input requires another foreground window.
 
-A dedicated worker prepares the Windows UI Automation query at startup. Hybrid reuses its filters and reads fresh controls on each scan. It excludes disabled, offscreen and password controls. A timeout of 250 ms or over 100 candidates leads to screenshot fallback. If an earlier COM scan is still running, skip queuing another scan. A missing recheck rejects a mapped click. Gemini sees numbered labels with `responseJsonSchema`. Windows retains runtime IDs and bounds. If labels are insufficient, Gemini can request a screenshot (`MEDIA_RESOLUTION_LOW`). The panel masks itself. Both CLI and panel pre-warm an HTTP keep-alive connection (`keepalive_expiry=120`, 8 s timeout) when a session starts. Each model request has an eight-second deadline.
+A dedicated worker prepares the Windows UI Automation query at startup. Hybrid reuses its filters and reads fresh controls on each scan. It excludes disabled, offscreen and password controls. A timeout of 250 ms or over 100 candidates leads to screenshot fallback. If an earlier COM scan is still running, skip queuing another scan. A missing recheck rejects a mapped click.
+
+When `local_fast=True` (default in CLI, panel and `voice_e2e.py`; off in pure-model baselines), `agent.py` checks a generic exact-match single action (`click <unique foreground UIA label>`, `scroll`, `key`, `hotkey`) before calling the planner. Phrases containing compound, negation or correction words, duplicates, typing and visual descriptions always fall through to the model. Every local action still waits for final speech and runs full pre-dispatch revalidation.
+
+Otherwise Gemini sees numbered labels with `responseJsonSchema`. Windows retains runtime IDs and bounds. If labels are insufficient, Gemini can request a screenshot (`MEDIA_RESOLUTION_LOW`). The panel masks itself. Both CLI and panel pre-warm an HTTP keep-alive connection (`keepalive_expiry=120`, 8 s timeout) when a session starts. Each model request has an eight-second deadline.
 
 The planner validates a single JSON action. A model-selected application name must appear in the user's request. There is no task loop or automatic retry. Preview never sends input.
 

@@ -1,22 +1,77 @@
 """One cancellable decision per spoken instruction."""
 import asyncio
+import re
 from time import perf_counter as now
 
 import httpx
 
 import apps
 from brain import normalize_command, unchanged
-from planner import validate
+from planner import HOTKEYS, KEYS, validate
+
+_GUARD_WORDS = frozenset({
+    "and", "then", "after", "before", "wait", "actually", "no", "not",
+    "dont", "don't", "never", "instead", "cancel", "stop", "unless", "or",
+})
+
+_SPOKEN_DIGITS = {
+    "zero": "0", "one": "1", "two": "2", "three": "3", "four": "4",
+    "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9",
+}
 
 
 def normalized_text(text):
     return " ".join(text.strip().casefold().rstrip(".!?").split())
 
 
+def _norm_label(label):
+    text = " ".join(label.casefold().split())
+    return _SPOKEN_DIGITS.get(text, text)
+
+
+def local_match(text, entries=(), *, clicks_only=False):
+    """Generic exact-match single action without a model call. Zero app-specific rules."""
+    raw = normalize_command(text).strip()
+    if not raw or any(ch in raw for ch in (",", ";", "?")):
+        return None
+    clean = " ".join(raw.casefold().rstrip(".!").split())
+    words = clean.split()
+    if not words or any(w in _GUARD_WORDS for w in words):
+        return None
+    click = re.fullmatch(r"(?:click|tap|hit|press) (?:the )?(.+?)(?: button)?", clean)
+    if click and entries:
+        label = _norm_label(click[1])
+        matches = [(name, target) for name, target in entries
+                   if _norm_label(name) == label]
+        if len(matches) == 1:
+            name, target = matches[0]
+            return ("click", *target.center), (name, target)
+        # Do not guess ambiguous labels; fall through to the model.
+        if len(matches) > 1:
+            return None
+    if clicks_only:
+        return None
+    scroll = re.fullmatch(r"scroll (up|down)(?: ([1-8]))?", clean)
+    if scroll:
+        amount = int(scroll[2]) if scroll[2] else 4
+        return ("scroll", amount if scroll[1] == "up" else -amount), None
+    key = re.fullmatch(r"(?:press|hit) (enter|tab|escape|backspace|left|right|up|down|home|end)", clean)
+    if key and key[1] in KEYS:
+        return ("key", key[1]), None
+    hotkey = re.fullmatch(r"(?:press |hit )?(?:control|ctrl) ([a-z])", clean)
+    if hotkey and ("ctrl", hotkey[1]) in HOTKEYS:
+        return ("hotkey", ("ctrl", hotkey[1])), None
+    if re.fullmatch(r"(?:press |hit )?alt left", clean):
+        return ("hotkey", ("alt", "left")), None
+    return None
+
+
 class Agent:
-    def __init__(self, desktop, planner, mode, live, report=None, *, clicks_only=False):
+    def __init__(self, desktop, planner, mode, live, report=None, *,
+                 clicks_only=False, local_fast=False):
         self.desktop, self.planner, self.mode = desktop, planner, mode
         self.live, self.report, self.clicks_only = live, report, clicks_only
+        self.local_fast = local_fast
         self.latest = self.task = self.action = None
         self.version = self.calls = 0
         self.final = False
@@ -148,28 +203,39 @@ class Agent:
         entries = []
         if self.map_task:
             frame, entries = await asyncio.shield(self.map_task)
-        if entries:
-            self.route = "controls"
-            raw = await ask([name for name, _ in entries])
-            if raw == {"action": "image"}:
-                frame, entries = None, []
-        if not entries:
-            if not current():
-                return "Cancelled"
-            self.route = "vision"
-            frame = self.latest or frame or await d.capture()
-            raw = await ask(frame)
-        await self.finalized.wait()
-        if not current() or window != d.focus():
-            return "Focus changed"
-        action, target = validate(raw, frame.size, entries)
-        # Keep literal casing and spacing when a draft differed only by punctuation/case.
-        if (action[0] == "type" and
-                text.strip().rstrip(".!?") != self.text.strip().rstrip(".!?")):
+        direct = (local_match(text, entries, clicks_only=self.clicks_only)
+                  if self.local_fast else None)
+        if direct is not None:
+            self.route = "local"
+            action, target = direct
+            await self.finalized.wait()
             if not current() or window != d.focus():
                 return "Focus changed"
-            raw = await ask([name for name, _ in entries] if entries else frame, self.text)
+            if action[0] == "click" and frame is None:
+                frame = self.latest or await d.capture()
+        else:
+            if entries:
+                self.route = "controls"
+                raw = await ask([name for name, _ in entries])
+                if raw == {"action": "image"}:
+                    frame, entries = None, []
+            if not entries:
+                if not current():
+                    return "Cancelled"
+                self.route = "vision"
+                frame = self.latest or frame or await d.capture()
+                raw = await ask(frame)
+            await self.finalized.wait()
+            if not current() or window != d.focus():
+                return "Focus changed"
             action, target = validate(raw, frame.size, entries)
+            # Keep literal casing and spacing when a draft differed only by punctuation/case.
+            if (action[0] == "type" and
+                    text.strip().rstrip(".!?") != self.text.strip().rstrip(".!?")):
+                if not current() or window != d.focus():
+                    return "Focus changed"
+                raw = await ask([name for name, _ in entries] if entries else frame, self.text)
+                action, target = validate(raw, frame.size, entries)
         self.action = action
         kind = action[0]
         if kind == "blocked" or (self.clicks_only and kind != "click"):
