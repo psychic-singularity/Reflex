@@ -2,7 +2,7 @@
 
 Reflex performs one spoken action at a time on Windows. It decouples screen capture (30 FPS latest-frame replacement), streaming speech (Deepgram Nova-3 or Flux v2), decision making (generic exact-match UI Automation fast-path plus Gemini/OpenRouter/Cerebras fallback), and validated Win32 `SendInput` dispatch. Both the panel and the CLI use the same agent.
 
-[Walkthrough](docs/DEMO.md) · [Architecture](ARCHITECTURE.md) · [Benchmarks](BENCHMARKS.md) · [Recorded voice E2E](benchmarks/VOICE-E2E.md) · [Challenges and solutions (Word)](docs/CHALLENGES.docx)
+[Architecture](ARCHITECTURE.md) · [Runtime flow](docs/FLOW.md) · [Benchmarks](BENCHMARKS.md) · [Recorded voice E2E](benchmarks/VOICE-E2E.md) · [Challenges and solutions (Word)](docs/CHALLENGES.docx)
 
 ## Benchmark: sequential baseline vs. latest Reflex
 
@@ -64,7 +64,7 @@ For a CLI preview, run `python main.py --command "click seven"` from the activat
 
 If keyboard focus cannot be verified, focus an enabled, non-password field. A changed target or window cancels the current action. A timeout ends the command and leaves the voice session listening. Check the result before repeating it.
 
-[Runtime flow](docs/FLOW.md) · [Known issues](docs/BUGS.md) · [Progress](docs/PROGRESS.md) · [Project goals](TARGET.md)
+[Runtime flow](docs/FLOW.md) · [Architecture](ARCHITECTURE.md) · [Benchmarks](BENCHMARKS.md)
 
 ## Optional Cerebras planner
 

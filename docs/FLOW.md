@@ -21,7 +21,7 @@ In hybrid mode, “Click seven” can start a draft while the user speaks. If co
 
 For keyboard commands the focused control must stay the same. For scrolling keep the pointer over the intended area. An unrelated animation does not block either check.
 
-See [architecture](../ARCHITECTURE.md) for mode differences and [historical results](../BENCHMARKS-PACED.md) for the frozen benchmark.
+See [architecture](../ARCHITECTURE.md) for mode differences and [benchmarks](../BENCHMARKS.md) for the Sequential baseline vs. latest run.
 
 ## Optional Cerebras planner
 

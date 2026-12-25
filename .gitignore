@@ -3,3 +3,9 @@
 __pycache__/
 *.pyc
 runs/
+AGENTS.md
+TARGET.md
+BENCHMARKS-PACED.md
+docs/BUGS.md
+docs/DEMO.md
+docs/PROGRESS.md
