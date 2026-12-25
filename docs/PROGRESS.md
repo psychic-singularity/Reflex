@@ -70,3 +70,14 @@ Reviewed current code after reported ReadTimeout and slow execution. Panel and C
 ## Planner latency and local commands
 
 Restored direct commands and Windows accessibility lookup in planner sessions. Complex goals and unresolved clicks retain the generic feedback loop. Matched the HTTP timeout to the eight-second decision cap and enabled minimal thinking for the default model. Planner status now shows elapsed task milliseconds. All 47 offline tests passed. See BENCHMARKS.md for the simulated comparison. No live input, microphone or provider calls.
+
+## Provider availability check
+
+Checked provider connectivity with the configured credentials. Deepgram accepted a streaming connection without audio. Gemini exceeded the planner deadline once and succeeded on retry. No runtime changes, microphone, screen capture or desktop input.
+
+## Architecture comparison
+Compared the panel at 84f473b with benchmark agent 9e2e7d2. Planner sessions wait for final speech, route direct commands and UIA matches locally, and use a separate screenshot loop for unresolved goals. The paced hybrid median covers successful clicks on the frozen agent only. Documentation review only. No runtime changes or live checks.
+
+## Speculative control list routing
+
+Replaced planner phrase checks with speculative Gemini routing over a bounded UI Automation map. Preserved the CLI baseline. Masked the panel in screenshots and removed its unused executor task. Followed the installed RTK.md guidance. All 50 offline tests passed. Synthetic text-only Gemini probes and a simulated overlap comparison are recorded in BENCHMARKS.md. No live microphone, Windows UI or input checks.

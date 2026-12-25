@@ -2,6 +2,8 @@
 
 Reflex separates **when to plan** from **how to find a control**. A slow network request can run while the microphone and screen capture keep updating. A newer instruction can replace the pending plan. Only the current, finalized instruction can reach dispatch.
 
+The table below describes the benchmark CLI without `--planner`. The voice panel uses the generic planner described below.
+
 | Decision | Sequential | Concurrent | Hybrid |
 |---|---|---|---|
 | Start planning | Final speech | Stable partial or final | Stable partial or final |
@@ -55,16 +57,10 @@ A scoped page click searches within the active document and separates UI labels 
 The separate benchmark adapter replays timed Deepgram events, captures a dedicated native controls window and checks the resulting state after a local click message. It substitutes window-local focus and input for global OS dispatch. See BENCHMARKS.md for the exact measurement boundary.
 The paced benchmark wrapper schedules complete trials and leaves draft cancellation, speech timing and model execution within each trial unchanged. Its offline comparison checks trial identity and cooldowns.
 
-## Generic task planner
+## Generic planner in the panel and CLI
 
-`planner.py` adds an optional screen-grounded feedback loop shared by the CLI and panel. Use `--planner` in the CLI; the panel always enables the planner. Gemini credentials are required. The panel offers Preview and Start live buttons without checkboxes. This route handles all finalized requests without calling app or browser handlers. Existing modes remain available when the planner is disabled.
+The panel and hybrid CLI with `--planner` pass the original transcript to Gemini. Stop is local. A stable partial of at least two words can start one draft after 150 ms. A changed transcript cancels the draft and waits for final speech. No input or screenshot upload occurs before final speech.
 
-Each inference receives the goal, a fresh screenshot and bounded action history, then returns exactly one validated click, type, key, allowlisted hotkey, scroll, wait, done or blocked action. No application-name branches, title matching or fixed target coordinates are added. The executor recaptures before input, checks click patch stability and window ownership, and checks exact screen equality before keyboard input. It observes again after dispatch; completion and semantic progress are assessed by the model, not proven by pixel comparison.
+Windows UI Automation collects enabled, visible, non-password controls from the foreground window using a cached query. The worker has a 250 ms wait limit and falls back to vision for more than 100 results. Only numbered names go to Gemini. Identity, bounds and the screenshot remain local for this decision. Gemini either requests one validated input, blocks the request or asks for an image. A control click must still match one unique label, runtime ID, bounds, foreground window, ownership and local image patch.
 
-New speech cancels the previous task. Final speech gates all planner requests. Stop and version are checked after asynchronous work. Foreground changes stop the task, including intentionally opened windows; issue a fresh instruction in the new window. Limits are 20 decisions, 90 seconds and eight seconds per inference. Preview shows only the next action and pauses because an unexecuted step cannot be verified. Failures report their type without logging goals, text or screenshots. Screenshots are sent to Gemini only on an active task.
-
-The model is instructed to block consequential actions, terminal use and credentials. The action schema limits input syntax, but cannot prove the safety of arbitrary visible UI interactions. Live input stays opt-in. No live reliability measurements exist for this new route; earlier benchmarks describe the older route.
-
-## Planner latency and local commands
-
-After final speech, direct scroll, key and simple literal typing requests use the existing local executor. Hybrid clicks try Windows accessibility and repeat the lookup before dispatch. Ambiguity rejects the request. Missing matches and more complex instructions reach the screenshot loop. Common sequencing and targeting words keep typing requests on the planner. This heuristic cannot recognize every phrasing. The default model uses minimal thinking. Each planner POST has an eight-second HTTP timeout within the existing eight-second decision cap. The panel displays cumulative planner milliseconds from loop start.
+If the map is unavailable or insufficient, the screenshot planner observes after each step. It stops on uncertainty, a changed foreground window, cancellation, a decision timeout of eight seconds, a 90-second budget or 20 loop iterations. A map decision can add one request before image planning. The panel masks its own rectangle during capture. Preview never sends input. Even simple panel requests depend on Gemini. Other CLI modes retain their baseline behavior without the planner.

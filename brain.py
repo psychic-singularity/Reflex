@@ -44,16 +44,6 @@ def direct(text):
     return ("skip",)
 
 
-def fast_action(text):
-    # Reserve likely compound or targeted typing instructions for the planner.
-    if re.search(r"\b(and|then|next|after|before|instead|actually|also|followed by)\b|[,;:]", text, re.I):
-        return ("skip",)
-    if text.lower().startswith("type ") and re.search(
-            r"\b(in|into|on|at|to|using|press|click|save|submit|send|open|without|except)\b", text, re.I):
-        return ("skip",)
-    return direct(text)
-
-
 def point(data, size):
     if not isinstance(data, dict) or set(data) != {"x", "y"}:
         return ("skip",)

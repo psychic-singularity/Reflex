@@ -41,17 +41,17 @@ Edit the local `.env` file and restart Reflex after changes. Keep this file priv
 | Setting | Purpose |
 |---|---|
 | `DEEPGRAM_API_KEY` | [Deepgram](https://console.deepgram.com/) streams speech from the default microphone. Allow microphone access for desktop apps. |
-| `GEMINI_API_KEY` | Optional [Google AI Studio](https://aistudio.google.com/apikey) key for screenshot targeting and some browser phrases. |
+| `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com/apikey) key required for the panel and planner. |
 | `GEMINI_MODEL` | Defaults to `gemini-3.1-flash-lite`, the model used in both runs. |
 
 **Privacy and input.** While listening, audio goes to Deepgram. With Gemini enabled, a request can include the full primary display and command text, even during preview or an unfinished sentence. Services may charge for usage. Close sensitive content first. Live actions can type, submit searches or close windows without a confirmation dialog.
 
-1. Double-click **Start Reflex.cmd**. The Hybrid panel opens paused. Leave **Live clicks and typing** and **Gemini fallback** unchecked.
-2. Press **Start**, focus a visible target and wait for **Listening**. Say “Click seven” with a labelled keypad in view. Check the transcript and route. The panel should preview the action without clicking.
-3. Pause before changing settings. Enable **Live clicks and typing** only on disposable content. Restart listening and refocus the target. Move the panel clear of the control.
+1. Double-click **Start Reflex.cmd**. The panel opens paused.
+2. Press **Preview**, focus a visible target and wait for **Listening**. Gemini can receive an interim transcript and visible control names. Screenshots are sent only after final speech in the panel.
+3. Pause and choose **Start live** to enable input. Refocus your target and keep the panel clear of the controls.
 4. Speak one instruction at a time. Wait for the result before continuing. Press **F8**, click **Pause** or say **“stop”** to end listening.
 
-## What to try
+## CLI examples without `--planner`
 
 | Say | Expected behavior and limits |
 |---|---|
@@ -62,11 +62,11 @@ Edit the local `.env` file and restart Reflex after changes. Keep this file priv
 | “Open a new tab” / “Open Chrome and search for engineering internships” | Use a registered browser. A live search opens a tab and submits through the configured search provider. |
 | “Click on Home on Twitter” | Focus the intended page first. The site qualifier scopes the lookup to page content. It cannot verify a domain or switch tabs. |
 
-The panel handles simple typing, scrolling, supported keys and uniquely matched controls locally. Other goals can use the generic multi-step planner. Windows, app language and accessibility support affect which names resolve.
+The panel uses Gemini for command interpretation, including simple commands. It tries a compact Windows control list before screenshots. Windows, app language and accessibility support affect which names resolve.
 
 ## Compare modes
 
-The console accepts `--mode sequential`, `--mode concurrent` or `--mode hybrid` (default). Add `--live` only to enable real input. The console uses configured Gemini credentials automatically. The panel requires its fallback checkbox.
+The console accepts `--mode sequential`, `--mode concurrent` or `--mode hybrid` (default). Add `--live` only to enable real input. The console uses configured Gemini credentials automatically.
 
 ```powershell
 .\.venv\Scripts\python.exe main.py --mode sequential --command "click seven"

@@ -227,3 +227,13 @@ Compared 96c1a8c with local routing enabled, five trials per command per version
 | click seven | 100.85 ms | 21.10 ms | 10 → 0 |
 
 All trials dispatched. These results measure routing overhead under artificial delays. They exclude speech, real Windows input and provider latency. No multi-step speedup was measured.
+
+## Provider availability check
+
+A synthetic 1280 by 720 blue rectangle was submitted through next_action. The first request hit the eight-second planner deadline (8.48 s including setup). One diagnostic retry with a 25 s HTTP timeout returned a schema-valid click in 3.63 s including setup. Deepgram connected and closed in 1.53 s without audio. Initial sandbox DNS/connect failures excluded. These samples do not isolate network and provider delays.
+
+## Speculative control list routing
+
+Five synthetic trials per condition used a fake control lookup (10 ms per pass), fake model (300 ms), one fixed target and one model call. Median final-text-to-dispatch was 347.2 ms without a partial and 98.8 ms with the same transcript 400 ms early. No early input occurred. This compares scheduling within the new design. It does not measure real speech or establish a speedup over local shortcuts.
+
+Live Gemini with four invented control names, no audio or real screen. First prompt omitted an optional flag twice (882 and 4672 ms), visual fallback matched at 379 ms. Second prompt matched the click, scroll and image routes in 535, 2334 and 740 ms but missed compound routing in 802 ms. Final prompt matched the click at 592 ms, visual escalation at 782 ms and compound escalation at 6127 ms. Scroll timed out at 8021 ms. These are individual provider decisions, excluding follow-up image inference, UI lookup and dispatch. No claim of sub-second end-to-end performance.

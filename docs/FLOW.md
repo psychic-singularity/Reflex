@@ -1,6 +1,6 @@
 # From speech to one action
 
-The [architecture](../ARCHITECTURE.md) describes the implementation. This example follows **“Click seven”** through Hybrid with the panel listening.
+The [architecture](../ARCHITECTURE.md) describes the implementation. This example follows **“Click seven”** through the benchmark Hybrid CLI without `--planner`.
 
 ```mermaid
 flowchart TD
@@ -42,6 +42,6 @@ flowchart TD
 
 Press Preview or Start live in the panel, or use `python main.py --planner --command "write a greeting in the focused editor"` for a preview. Add `--live` only when ready to execute against disposable content.
 
-After final speech, simple typing, keys and scrolling run locally. Hybrid clicks use a unique revalidated Windows control when available. Ambiguous matches stop. Missing matches and compound requests follow the loop below.
+The panel reads the foreground control list. A stable partial transcript can start one text-only request with numbered labels. A correction discards the draft. Final speech gates input. A direct result is checked and sent once, with a fresh identity and position check for mapped clicks. Duplicate labels stop the click.
 
-Fresh screenshot → Gemini next-action decision → schema validation → stop/version/focus and fresh-screen checks → input → observe again → next decision. Completion, uncertainty, changed focus, cancellation, timeout or a step limit ends the loop. Preview stops before the first input. All actions use the same desktop adapter without per-app rules. A foreground change requires another instruction.
+For a missing map, visual target or compound task, the planner sends a fresh screenshot after final speech and observes again after each input. Changed focus, uncertainty, timeout, stop or the step limit ends execution. Preview stops before dispatch.

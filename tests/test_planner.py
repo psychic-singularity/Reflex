@@ -92,6 +92,7 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
         async def planner(*args): return {'action': 'wait'}
         a = self.setup_agent(planner)
         a.window = 1
+        a.final = True
         await run_task(a, a.version, 'wait forever', max_steps=1)
         self.assertIn('Task step limit reached', self.reports)
 
@@ -111,53 +112,100 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
                      {'action':'done','extra':1}, {'action':'key','key':[]}):
             with self.assertRaises(ValueError): validate(data, (100,100))
 
-    async def dispatch(self, text):
-        worker = asyncio.create_task(self.agent.execute())
-        try:
-            self.agent.submit(text, True)
-            await asyncio.wait_for(self.agent.completed.wait(), 1)
-        finally:
-            worker.cancel()
-            await asyncio.gather(worker, return_exceptions=True)
+    def mapped(self, planner):
+        agent = self.setup_agent(planner)
+        self.target = SimpleNamespace(center=(50, 50), identity=1)
+        self.entries = [("Seven", self.target)]
+        self.lookup = AsyncMock(return_value=self.entries)
+        self.desktop.accessibility = SimpleNamespace(controls=self.lookup)
+        return agent
 
-    async def test_direct_actions_skip_cloud(self):
-        planner = AsyncMock()
-        self.setup_agent(planner)
-        for text in ("scroll down", "press tab", "type Hello"):
-            await self.dispatch(text)
-        self.assertEqual(self.desktop.sent, [("scroll", -4), ("key", "tab"), ("type", "Hello")])
-        planner.assert_not_awaited()
+    async def test_early_map_waits_for_final_and_reuses_decision(self):
+        ready = asyncio.Event()
+        async def plan(goal, context, history):
+            self.assertEqual(context, ["Seven"])
+            ready.set()
+            return {"action":"click", "id":0}
+        a = self.mapped(plan)
+        a.submit("hit number seven", False)
+        await asyncio.wait_for(ready.wait(), 1)
+        self.assertFalse(self.desktop.sent)
+        a.submit("hit number seven", True)
+        await a.task
+        self.assertEqual(self.desktop.sent, [("click",50,50)])
+        self.assertEqual((a.calls, self.lookup.await_count), (1,2))
 
-    async def test_accessible_click_rechecked_and_ambiguity_rejected(self):
-        planner = AsyncMock()
-        self.setup_agent(planner)
-        target = SimpleNamespace(center=(50, 50))
-        lookup = AsyncMock(side_effect=[target, target, target, False, False])
-        self.desktop.accessibility = SimpleNamespace(find=lookup)
-        self.desktop.owns_point = lambda *args: True
-        for _ in range(3):
-            await self.dispatch("click seven")
-        self.assertEqual(self.desktop.sent, [("click", 50, 50)])
-        self.assertEqual(lookup.await_count, 5)
-        planner.assert_not_awaited()
-
-    async def test_missing_label_and_compound_goals_keep_planner(self):
-        planner = AsyncMock(return_value={"action": "blocked"})
-        self.setup_agent(planner)
-        self.desktop.accessibility = SimpleNamespace(find=AsyncMock(return_value=None))
-        for text in ("click the blue circle", "type hello then press tab", "type hello into the box"):
-            await self.dispatch(text)
-        self.assertEqual(planner.await_count, 3)
+    async def test_revised_draft_never_sent(self):
+        started = asyncio.Event()
+        async def plan(goal, context, history):
+            started.set()
+            return {"action":"click", "id":0} if goal == "choose seven" else {"action":"blocked"}
+        a = self.mapped(plan)
+        a.submit("choose seven", False)
+        await asyncio.wait_for(started.wait(), 1)
+        old = a.task
+        a.submit("actually cancel that", True)
+        await asyncio.gather(old, return_exceptions=True)
+        await a.task
+        self.assertEqual(a.calls, 2)
         self.assertFalse(self.desktop.sent)
 
-    async def test_direct_preview_and_stop(self):
-        planner = AsyncMock()
-        a = self.setup_agent(planner, False)
-        await self.dispatch("press tab")
-        a.live = True
-        a.submit("type Hello", False)
-        a.submit("stop", True)
-        a.task.cancel()
-        await asyncio.gather(a.task, return_exceptions=True)
+    async def test_invalid_ambiguous_or_moved_control(self):
+        for index in (True, -1, 1, 0):
+            a = self.mapped(AsyncMock(return_value={"action":"click", "id":index}))
+            self.lookup.side_effect = [self.entries, [("Seven", SimpleNamespace(center=(55,50), identity=1))]]
+            a.submit("choose seven", True)
+            await a.task
+            self.assertFalse(self.desktop.sent)
+        self.lookup.side_effect = [self.entries * 2]
+        a.submit("choose seven", True)
+        await a.task
+        self.assertIn("Ambiguous control", self.reports)
         self.assertFalse(self.desktop.sent)
+
+    async def test_visual_fallback_requires_final(self):
+        planner = AsyncMock(side_effect=[{"action":"image"}, {"action":"click","x":500,"y":500}])
+        a = self.mapped(planner)
+        a.submit("pick the blue one", False)
+        async with asyncio.timeout(1):
+            while not a.calls:
+                await asyncio.sleep(.01)
+        self.assertEqual(a.calls, 1)
+        a.submit("pick the blue one", True)
+        await a.task
+        self.assertIsInstance(planner.await_args.args[1], Image.Image)
+        self.assertEqual(self.desktop.sent, [("click",50,50)])
+
+    async def test_single_input_no_completion_request(self):
+        planner = AsyncMock(return_value={"action":"scroll","amount":-4})
+        a = self.mapped(planner)
+        a.submit("move farther down the page", True)
+        await a.task
+        self.assertEqual(self.desktop.sent, [("scroll",-4)])
+        planner.assert_awaited_once()
+
+    async def test_compound_uses_fresh_screens_until_done(self):
+        planner = AsyncMock(side_effect=[
+            {"action":"image"}, {"action":"key","key":"tab"},
+            {"action":"type","text":"hello"}, {"action":"done"}])
+        a = self.mapped(planner)
+        a.submit("move to the next field and write hello", True)
+        await a.task
+        self.assertEqual(self.desktop.sent, [("key","tab"), ("type","hello")])
+        self.assertIn("Task complete", self.reports)
+        self.assertEqual(self.lookup.await_count, 1)
+        self.assertEqual(a.calls, 4)
+
+    async def test_no_mapping_never_sends_early_image(self):
+        planner = AsyncMock(return_value={"action":"blocked"})
+        a = self.mapped(planner)
+        self.lookup.return_value = []
+        a.submit("find the circle", False)
+        async with asyncio.timeout(1):
+            while not self.lookup.await_count:
+                await asyncio.sleep(.01)
         planner.assert_not_awaited()
+        a.submit("find the circle", True)
+        await a.task
+        self.assertIsInstance(planner.await_args.args[1], Image.Image)
+        self.assertFalse(self.desktop.sent)

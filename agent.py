@@ -5,7 +5,7 @@ from time import perf_counter as now
 import apps
 import browser_actions
 import httpx
-from brain import fast_action, local, unchanged, normalize_command
+from brain import local, unchanged, normalize_command
 
 
 class Agent:
@@ -17,7 +17,7 @@ class Agent:
         self.mode, self.live = mode, live
         self.latest = self.task = self.frame = self.action = None
         self.version = self.calls = 0
-        self.final = False
+        self.final = self.drafted = False
         self.target = None
         self.route = "local"
         self.finalized = asyncio.Event()
@@ -33,12 +33,14 @@ class Agent:
             await asyncio.sleep(max(0.001, 1/30 - (now() - start)))
 
     def submit(self, text, final, end=None):
-        text = normalize_command(text)
-        if text.lower() == "stop":
+        text = text.strip() if self.planner else normalize_command(text)
+        if normalize_command(text).lower().rstrip(".!?") == "stop":
             self.stop.set()
             return
         if not text or self.stop.is_set():
             return
+        if self.final:
+            self.drafted = False
         if self.text != text or self.final:
             self.completed.clear()
             self.finalized.clear()
@@ -61,17 +63,6 @@ class Agent:
 
     async def plan(self, version, text, immediate):
         try:
-            if self.planner is not None:
-                from planner import run_task
-                await self.finalized.wait()
-                if version != self.version or self.stop.is_set():
-                    return
-                action = fast_action(text)
-                if action == ("skip",):
-                    await run_task(self, version, text)
-                    return
-            else:
-                action = local(text)
             started = now()
             window = self.window
             if not immediate:
@@ -79,6 +70,14 @@ class Agent:
                     await asyncio.wait_for(self.finalized.wait(), timeout=0.15)
                 except TimeoutError:
                     pass
+            if self.planner is not None:
+                from planner import run_task
+                if not self.final and (self.drafted or len(text.split()) < 2):
+                    await self.finalized.wait()
+                if version == self.version and not self.stop.is_set():
+                    await run_task(self, version, text)
+                return
+            action = local(text)
             frame = target = None
             route = "local"
             if self.interpret and browser_actions.needs_interpretation(text, action):
@@ -111,9 +110,6 @@ class Agent:
                     return
                 if not window or window != self.desktop.focus():
                     action = ("skip",)
-                if action is None and self.planner is not None:
-                    await run_task(self, version, text)
-                    return
                 if action is None and self.locate is None:
                     action = ("skip",)
                 if action is None:

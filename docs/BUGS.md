@@ -66,3 +66,11 @@ Panel exposed implementation toggles as checkboxes and could leave generic plann
 ## Planner latency and local commands
 
 The panel sent simple instructions through the entire cloud feedback loop. A six-second HTTP read timeout could also interrupt the eight-second planner budget. Reused direct parsing and revalidated UI Automation clicks, preserving the planner for compound goals and missing labels. Set the planner HTTP timeout to eight seconds. The original provider delay is unknown. Tests cover call counts, changed and ambiguous controls, preview and compound fallback.
+
+## Provider availability check
+
+Reproduced an eight-second Gemini planner timeout with synthetic input. A retry succeeded in 3.63 s. A missed deadline stops the task. Cause of the intermittent delay remains unresolved. No runtime change or new regression test.
+
+## Speculative control list routing
+
+The former fast path depended on literal phrasing and could consume compound requests as typing. The panel now uses a Gemini decision over Windows control labels. Early tests showed an optional single-action flag was unreliable and the next-step prompt sometimes truncated a sequence. Separate whole-request classification from screenshot step planning. Tests cover early confirmation, correction, duplicate and moved controls, malformed IDs, missing maps, visual fallback and compound feedback. A live scroll request still timed out. No root cause for the network variability was established.

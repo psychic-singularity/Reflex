@@ -92,6 +92,46 @@ class Accessibility:
         except Exception:
             return None
 
+    def _controls(self, window, size):
+        self._connect()
+        api, u = self.client, self.u
+        cache = api.CreateCacheRequest()
+        for prop in ("Name", "BoundingRectangle", "RuntimeId"):
+            cache.AddProperty(getattr(u, "UIA_" + prop + "PropertyId"))
+        condition = None
+        for role in self.roles:
+            match = api.CreatePropertyCondition(u.UIA_ControlTypePropertyId, role)
+            condition = match if condition is None else api.CreateOrCondition(condition, match)
+        for prop, value in (("IsOffscreen", False), ("IsPassword", False), ("IsEnabled", True)):
+            match = api.CreatePropertyCondition(getattr(u, "UIA_" + prop + "PropertyId"), value)
+            condition = api.CreateAndCondition(condition, match)
+        items = api.ElementFromHandle(window).FindAllBuildCache(u.TreeScope_Descendants, condition, cache)
+        if items.Length > 100:
+            return []
+        result = []
+        for index in range(items.Length):
+            item = items.GetElement(index)
+            name = (item.CachedName or "").strip()
+            rect = item.CachedBoundingRectangle
+            if not name or len(name) > 100 or rect.right <= rect.left or rect.bottom <= rect.top:
+                continue
+            identity = tuple(item.GetCachedPropertyValue(u.UIA_RuntimeIdPropertyId))
+            target = Target(identity, (rect.left, rect.top, rect.right, rect.bottom))
+            x, y = target.center
+            if identity and 0 <= x < size[0] and 0 <= y < size[1]:
+                result.append((name, target))
+        return result
+
+    async def controls(self, window, size):
+        work = asyncio.get_running_loop().run_in_executor(self.worker, self._controls, window, size)
+        try:
+            return await asyncio.wait_for(work, .25)
+        except TimeoutError:
+            return []
+        except Exception as error:
+            print("Control map unavailable", type(error).__name__, flush=True)
+            return []
+
     def _find(self, window, text, size):
         self._connect()
         api, u = self.client, self.u

@@ -1,5 +1,6 @@
 """Interactive Windows voice controller. Starts with microphone and input off."""
 import asyncio
+import ctypes.wintypes
 import os
 from pathlib import Path
 import tkinter as tk
@@ -14,6 +15,14 @@ class PanelDesktop(Desktop):
     def __init__(self, panel):
         super().__init__(True)
         self.panel = panel
+
+    async def capture(self):
+        # Keep transcript and status updates out of model context and pixel checks.
+        image = await super().capture()
+        rect = ctypes.wintypes.RECT()
+        if user.GetWindowRect(ctypes.c_void_p(self.panel), ctypes.byref(rect)):
+            image.paste("black", (rect.left, rect.top, rect.right, rect.bottom))
+        return image
 
     def send(self, action, window):
         if self.panel == window or (action[0] == "click" and
@@ -49,7 +58,7 @@ async def run():
     info = line("Press Preview or Start live, then focus your app.")
     heard = line("Waiting for speech")
     heard.configure(wraplength=455, justify="left")
-    line("Audio goes to Deepgram. Gemini sends the full primary display.")
+    line("Deepgram receives audio. Gemini receives speech text, UI labels or screenshots.")
     line("F8 or “stop” ends listening.")
     button = tk.Button(root, text="Preview", font=("Segoe UI", 11), command=lambda: start(False))
     button.pack(fill="x", pady=5)
@@ -111,7 +120,7 @@ async def run():
 
             jobs = [asyncio.create_task(job) for job in (
                 listen(os.environ["DEEPGRAM_API_KEY"], submit, ready),
-                agent.observe(), agent.execute(), guard())]
+                agent.observe(), guard())]
             try:
                 done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
                 for job in done:
