@@ -128,17 +128,17 @@ async def activate(desktop, name, appid, current, timeout=6):
             if not launched:
                 os.startfile("shell:AppsFolder\\" + appid)
                 launched = True
-        elif desktop.focus() == hwnd and not ctypes.windll.user32.IsIconic(hwnd):
-            await asyncio.sleep(.12)
-            if current() and foreground(desktop, hwnd, name, appid):
-                return hwnd
-        elif attempts < 4:
+        elif desktop.focus() != hwnd or ctypes.windll.user32.IsIconic(hwnd):
+            if attempts >= 4:
+                break
             request_focus(hwnd)
             if desktop.focus() != hwnd:
                 await desktop.accessibility.focus_window(hwnd, current)
             attempts += 1
-        else:
-            break
+        if hwnd and desktop.focus() == hwnd and not ctypes.windll.user32.IsIconic(hwnd):
+            await asyncio.sleep(.12)
+            if current() and foreground(desktop, hwnd, name, appid):
+                return hwnd
         await asyncio.sleep(.08 if not hwnd else .15)
     return None
 

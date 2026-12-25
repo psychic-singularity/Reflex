@@ -132,6 +132,7 @@ class Agent:
                 async with asyncio.timeout(8):
                     return await self.planner(text, context)
 
+        frame = None
         entries = []
         if self.map_task:
             frame, entries = await asyncio.shield(self.map_task)
@@ -139,12 +140,12 @@ class Agent:
             self.route = "controls"
             raw = await ask([name for name, _ in entries])
             if raw == {"action": "image"}:
-                entries = []
+                frame, entries = None, []
         if not entries:
             if not current():
                 return "Cancelled"
             self.route = "vision"
-            frame = self.latest or await d.capture()
+            frame = self.latest or frame or await d.capture()
             raw = await ask(frame)
         await self.finalized.wait()
         if not current() or window != d.focus():

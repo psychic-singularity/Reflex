@@ -27,17 +27,31 @@ class Accessibility:
         self.worker = ThreadPoolExecutor(max_workers=1, initializer=comtypes.CoInitialize)
         self.client = None
         self.pending = None
+        self.worker.submit(self._connect)  # Initialize COM while the listener starts.
 
     def _connect(self):
-        if self.client is None:
-            u = GetModule("UIAutomationCore.dll")
-            self.client = CreateObject(u.CUIAutomation, interface=u.IUIAutomation)
-            self.u = u
-            self.roles = {u.UIA_ButtonControlTypeId, u.UIA_HyperlinkControlTypeId,
-                          u.UIA_EditControlTypeId, u.UIA_CheckBoxControlTypeId,
-                          u.UIA_RadioButtonControlTypeId, u.UIA_MenuItemControlTypeId,
-                          u.UIA_TabItemControlTypeId, u.UIA_ListItemControlTypeId,
-                          u.UIA_ComboBoxControlTypeId}
+        if self.client is not None:
+            return
+        u = GetModule("UIAutomationCore.dll")
+        api = CreateObject(u.CUIAutomation, interface=u.IUIAutomation)
+        roles = {u.UIA_ButtonControlTypeId, u.UIA_HyperlinkControlTypeId,
+                 u.UIA_EditControlTypeId, u.UIA_CheckBoxControlTypeId,
+                 u.UIA_RadioButtonControlTypeId, u.UIA_MenuItemControlTypeId,
+                 u.UIA_TabItemControlTypeId, u.UIA_ListItemControlTypeId,
+                 u.UIA_ComboBoxControlTypeId}
+        cache = api.CreateCacheRequest()
+        for prop in ("Name", "BoundingRectangle", "RuntimeId"):
+            cache.AddProperty(getattr(u, "UIA_" + prop + "PropertyId"))
+        condition = None
+        for role in roles:
+            match = api.CreatePropertyCondition(u.UIA_ControlTypePropertyId, role)
+            condition = match if condition is None else api.CreateOrCondition(condition, match)
+        for prop, value in (("IsOffscreen", False), ("IsPassword", False), ("IsEnabled", True)):
+            match = api.CreatePropertyCondition(getattr(u, "UIA_" + prop + "PropertyId"), value)
+            condition = api.CreateAndCondition(condition, match)
+        # Reuse the query on this worker. Each scan still reads fresh controls.
+        self.condition, self.cache = condition, cache
+        self.u, self.client = u, api
 
     async def focus_window(self, hwnd, current):
         def focus():
@@ -68,17 +82,7 @@ class Accessibility:
     def _controls(self, window, size):
         self._connect()
         api, u = self.client, self.u
-        cache = api.CreateCacheRequest()
-        for prop in ("Name", "BoundingRectangle", "RuntimeId"):
-            cache.AddProperty(getattr(u, "UIA_" + prop + "PropertyId"))
-        condition = None
-        for role in self.roles:
-            match = api.CreatePropertyCondition(u.UIA_ControlTypePropertyId, role)
-            condition = match if condition is None else api.CreateOrCondition(condition, match)
-        for prop, value in (("IsOffscreen", False), ("IsPassword", False), ("IsEnabled", True)):
-            match = api.CreatePropertyCondition(getattr(u, "UIA_" + prop + "PropertyId"), value)
-            condition = api.CreateAndCondition(condition, match)
-        items = api.ElementFromHandle(window).FindAllBuildCache(u.TreeScope_Descendants, condition, cache)
+        items = api.ElementFromHandle(window).FindAllBuildCache(u.TreeScope_Descendants, self.condition, self.cache)
         if items.Length > 100:
             return []
         result = []

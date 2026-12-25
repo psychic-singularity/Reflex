@@ -16,7 +16,7 @@ Speech streams to Deepgram Nova-3. An interim transcript of at least two words c
 
 Explicit app launches wait for final speech and use a unique Windows Start menu entry. The panel preloads the inventory. Normal input requires another foreground window.
 
-Hybrid reads a cached Windows UI Automation list on a dedicated worker. It excludes disabled, offscreen and password controls. A timeout of 250 ms or over 100 candidates leads to screenshot fallback. If an earlier COM scan is still running, skip queuing another scan. A missing recheck rejects a mapped click. Gemini sees numbered labels. Windows retains runtime IDs and bounds. If labels are insufficient, Gemini can request a screenshot. The panel masks itself. Each model request has an eight-second deadline.
+A dedicated worker prepares the Windows UI Automation query at startup. Hybrid reuses its filters and reads fresh controls on each scan. It excludes disabled, offscreen and password controls. A timeout of 250 ms or over 100 candidates leads to screenshot fallback. If an earlier COM scan is still running, skip queuing another scan. A missing recheck rejects a mapped click. Gemini sees numbered labels. Windows retains runtime IDs and bounds. If labels are insufficient, Gemini can request a screenshot. The panel masks itself. Each model request has an eight-second deadline.
 
 The planner validates a single JSON action. A model-selected application name must appear in the user's request. There is no task loop or automatic retry. Preview never sends input.
 
