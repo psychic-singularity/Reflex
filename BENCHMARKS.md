@@ -62,10 +62,14 @@ $env:PLANNER_PROVIDER="openrouter"
 
 ## Future improvements with paid APIs (non-local commands)
 
-The generic local fast-path already executes exact single-label clicks, scrolls, keys, and hotkeys with zero LLM calls (`27–47 ms` post-final). Paid APIs target the **non-local** path (spoken corrections, paraphrases, typing, and visual-only screenshots):
+The generic local fast-path already executes exact single-label clicks, scrolls, keys, and hotkeys with zero LLM calls (`27–47 ms` post-final; `721–822 ms` total). The estimates below apply to **non-local** commands (spoken corrections currently **`1,287–2,087 ms`**, median **`1,405 ms`** in run `1060050094`: ~`715 ms` Deepgram `speech_final` + `505–1,338 ms` OpenRouter + ~`40 ms` Reflex). These are engineering estimates anchored to observed component timings, **not** measured results.
 
-- **Direct fast inference host (e.g., paid Cerebras or dedicated endpoint):** removes aggregator routing hops and slow-backend failovers. On OpenRouter we saw `181–291 ms` fast responses alongside `540–1,338 ms` tail spikes; a single low-latency host narrows that variance on corrections and paraphrases.
-- **Higher paid quotas and hedged fallback:** paid tiers avoid free-tier throttling (earlier unpaced Gemini runs saw HTTP 429s) and allow reliable fallback or request hedging without hitting per-minute limits.
-- **Persistent multimodal realtime session (WebRTC / WebSocket):** streaming live audio and video frames directly to one realtime model removes the separate Deepgram `speech_final` → HTTP planner hop, directly attacking the `~694–780 ms` finalization floor and enabling native barge-in / mid-sentence steering.
-- **Vision cropping and prompt caching:** pairing low-resolution foreground crops with prompt caching cuts payload upload size and inference time on unlabelled visual targets.
-- **Regional STT endpoints:** routing audio to the nearest speech-service region trims transport RTT on non-local turns. (Note: paid STT tiers alone do not remove the trailing-silence endpointing window needed to keep zero wrong clicks on spoken corrections.)
+| Change | Measured anchor | Estimated saving | Projected non-local total |
+|---|---|---:|---:|
+| **Direct fast inference host** (e.g., paid Cerebras / dedicated backend) | OpenRouter fast backend already hit **`181–291 ms`** vs. `505–1,338 ms` spikes | **~250–1,050 ms** *(~350–400 ms at median)* | **~900–1,050 ms** |
+| **Paid quotas + hedged fallback** (race two backends) | Eliminates 8 s timeouts (`1059356086`) and clips `1,338 ms` tail spikes | **~400–800 ms on tail** *(~0 ms on fast trials)* | **~950–1,300 ms P95** |
+| **Persistent multimodal realtime session** (WebRTC / WebSocket) | Removes separate Deepgram `speech_final` (`~715 ms`) → HTTP hop | **~650–1,100 ms** *(depends on turn detection)* | **~400–750 ms** |
+| **Foreground vision crop + prompt caching** | Synthetic `720×320` blue button hit **`291 ms`** (fast) / `768 ms` (slow) | **~50–150 ms** on full `1280×800` screenshots | **~1,000–1,250 ms** *(vision + STT)* |
+| **Nearest regional STT endpoint** | Transport RTT portion of `~715 ms` `speech_final` | **~20–80 ms** *(does not cut `250 ms` silence wait)* | **~1,325–1,385 ms** |
+
+*(Note: paid STT tiers alone do not remove the trailing-silence endpointing window needed to keep zero wrong clicks on spoken corrections. A realtime WebRTC session would need fresh live correction testing before claiming zero wrong clicks.)*
