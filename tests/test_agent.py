@@ -58,6 +58,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                     body = json.loads(request.content)
                     self.assertEqual(body["reasoning"], {"enabled": False})
                     self.assertEqual(body["max_tokens"], 256)
+                    self.assertEqual(body["provider"], {"sort": "latency"})
                     content = body["messages"][1]["content"]
                     if isinstance(context, list):
                         self.assertEqual(json.loads(content[-1]["text"])["controls"], {"0": "Seven"})

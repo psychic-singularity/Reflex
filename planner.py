@@ -140,7 +140,8 @@ async def next_action(client, model, key, goal, image, *, provider="gemini", dis
                          {"role": "user", "content": content}]}
         if provider == "openrouter":
             endpoint = "https://openrouter.ai/api/v1/chat/completions"
-            body.update(max_tokens=256, reasoning={"enabled": False})
+            body.update(max_tokens=256, reasoning={"enabled": False},
+                        provider={"sort": "latency"})
         else:
             endpoint = "https://api.cerebras.ai/v1/chat/completions"
             body.update(max_completion_tokens=256, reasoning_effort="none")

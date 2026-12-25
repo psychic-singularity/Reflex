@@ -32,4 +32,4 @@ Set PLANNER_PROVIDER=cerebras, CEREBRAS_API_KEY in .env and CEREBRAS_MODEL=qwen-
 
 ## OpenRouter
 
-Set PLANNER_PROVIDER=openrouter, OPENROUTER_API_KEY and OPENROUTER_MODEL=qwen/qwen3.8-27b in .env. OpenRouter shares the Cerebras chat completion adapter, existing HTTP client and action validation. Requests disable reasoning and cap output at 256 tokens.
+Set PLANNER_PROVIDER=openrouter, OPENROUTER_API_KEY and OPENROUTER_MODEL=qwen/qwen3.8-27b in .env. OpenRouter shares the Cerebras chat completion adapter, existing HTTP client and action validation. Requests disable reasoning, sort providers by latency (`provider: {"sort": "latency"}`) and cap output at 256 tokens.

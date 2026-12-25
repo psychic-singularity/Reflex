@@ -127,3 +127,16 @@ Applied the key non-model-change wins observed in the reference repository while
 - Reduced Nova-3 audio chunking from 50 ms to 20 ms (`blocksize=320`), exposed `DEEPGRAM_HOST` and `DEEPGRAM_ENDPOINTING`, and added optional Deepgram Flux v2 (`flux-general-en`) turn-taking with confidence-gated speculation.
 - Reused a thread-local `mss` capture handle and replaced hot-path `pyautogui` dispatch with direct Win32 `SendInput` (`ctypes`) while keeping F8 and foreground checks before every action.
 - Offline: `python -m unittest discover -s tests` passed 55 tests (6 new regressions) in 9.976 s; compile checks passed. Live: no microphone, desktop execution or provider requests were run (awaiting user consent).
+
+## Recorded-voice live runs and OpenRouter latency sort
+
+User approved live recorded-voice fixture runs (`benchmarks/voice_e2e.py --recorded`, disposable native buttons, 0 wrong clicks across all 33 trials):
+- `1059356086` (Nova-3 250 ms, 20 ms chunks, Gemini): 8/9 correct, 0 wrong, 1 timeout (7,986 ms), 0/9 < 1 s, median 1,376.5 ms (1,145–3,422), STT median 709 ms, post-final median 656.5 ms.
+- Isolated text-only A/B probe showed Gemini variance/timeouts with both `responseJsonSchema` (707–887 ms + 1 timeout) and plain JSON (683–1,874 ms + 1 timeout), while warm OpenRouter `qwen/qwen3.8-27b` returned 308/322 ms.
+- `1059493411` (Nova-3 250 ms, OpenRouter default): 9/9 correct, 0 wrong, 0 timeouts, 1/9 < 1 s (985 ms correction), median 1,134 ms (985–1,707), STT median 710 ms, post-final median 433 ms.
+- `1059571065` (Flux v2 `eot=0.5`, OpenRouter default, 3 trials): 3/3 correct, 0 wrong, 0 timeouts, median 1,128 ms (1,112–1,139), STT median 1,083 ms (286 ms on correction), post-final median 54 ms.
+- `1059605401` (Nova-3 150 ms, OpenRouter default, 3 trials): 3/3 correct, 0 wrong, 0 timeouts, 1/3 < 1 s (987 ms), median 1,715 ms (987–2,234), STT median 610 ms.
+- Added `provider: {"sort": "latency"}` to OpenRouter requests in `planner.py` after a probe improved warm responses from 208–765 ms to 205–271 ms.
+- `1059668849` (Nova-3 250 ms, OpenRouter `sort=latency`): 9/9 correct, 0 wrong, 0 timeouts, 3/9 < 1 s (750, 750, 998 ms correction), median 1,299 ms (750–1,858), STT median 705 ms, post-final median 557 ms.
+- Offline after `planner.py` edit: `python -m unittest discover -s tests` passed 55/55 tests in 9.862 s.
+- Attempted `DEEPGRAM_EOT=0.3` with Flux v2: rejected HTTP 400 (Deepgram Flux requires `eot_threshold >= 0.5`).
