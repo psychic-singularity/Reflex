@@ -2,7 +2,7 @@
 
 Reflex performs one spoken action at a time on Windows. It decouples screen capture (30 FPS latest-frame replacement), streaming speech (Deepgram Nova-3 or Flux v2), decision making (generic exact-match UI Automation fast-path plus Gemini/OpenRouter/Cerebras fallback), and validated Win32 `SendInput` dispatch. Both the panel and the CLI use the same agent.
 
-[Architecture](ARCHITECTURE.md) · [Runtime flow](docs/FLOW.md) · [Benchmarks](BENCHMARKS.md) · [Recorded voice E2E](benchmarks/VOICE-E2E.md) · [Challenges and solutions (Word)](docs/CHALLENGES.docx)
+[Demo walkthrough video](docs/reflex-demo.mp4) · [Architecture](ARCHITECTURE.md) · [Runtime flow](docs/FLOW.md) · [Benchmarks](BENCHMARKS.md) · [Recorded voice E2E](benchmarks/VOICE-E2E.md) · [Challenges and solutions (Word)](docs/CHALLENGES.docx)
 
 ## Benchmark: sequential baseline vs. latest Reflex
 
