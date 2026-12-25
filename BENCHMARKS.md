@@ -62,6 +62,8 @@ $env:PLANNER_PROVIDER="openrouter"
 
 ## Future improvements with paid APIs (non-local commands)
 
+**Estimated easy win: ~300 ms at the median on non-local commands** (bringing spoken corrections from **`1,405 ms`** down to **~`1,100 ms`**) just by replacing variable aggregator routing (`505–1,338 ms`, median `647 ms`) with a steady direct fast backend (matching the `181–291 ms` already observed on the fastest OpenRouter backend).
+
 The generic local fast-path already executes exact single-label clicks, scrolls, keys, and hotkeys with zero LLM calls (`27–47 ms` post-final; `721–822 ms` total). The estimates below apply to **non-local** commands (spoken corrections currently **`1,287–2,087 ms`**, median **`1,405 ms`** in run `1060050094`: ~`715 ms` Deepgram `speech_final` + `505–1,338 ms` OpenRouter + ~`40 ms` Reflex). These are engineering estimates anchored to observed component timings, **not** measured results.
 
 | Change | Measured anchor | Estimated saving | Projected non-local total |
