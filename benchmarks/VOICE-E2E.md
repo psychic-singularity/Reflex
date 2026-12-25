@@ -42,13 +42,27 @@ Run 1027057888 replayed the same nine recorded commands with live Deepgram, Gemi
 
 All nine attempts activated the intended button, including all three corrections. Three of nine took under a second. Median 1101 ms, range 945–1283 ms. All first requests started on partial transcripts. Each correction required a replacement request. Every lookup returned three controls. The live run exercised no screenshot fallback. Early image inference and cancellation were checked offline with fake input. Speech end uses Deepgram's word timestamp and dispatch is timed after input returns. The test adapter skips keyboard and pointer context lookup and masks unrelated windows. These timings cannot establish normal panel performance or rule out intermittent failures elsewhere.
 
-## Endpointing comparison on three repeated clips
+## Generic local fast-path + OpenRouter `sort=latency` (run `1060050094`)
 
-Both runs used the same recorded seven, animated seven and spoken correction clips, live Deepgram and Gemini, and the same fixture controls.
+Same recordings and separate native fixture process, with `20 ms` Nova-3 chunks (`endpointing=250`), persistent thread-local `mss` capture, direct Win32 `SendInput`, OpenRouter `qwen/qwen3.8-27b` (`provider.sort="latency"`), and generic exact-match `local_fast=True`.
 
-| Endpointing | Correct | STT median | Total median | Total results (ms) | Gemini timeout |
-|---|---:|---:|---:|---|---:|
-| 150 ms | 2/3 | 627 ms | 1865 ms (successful only) | timeout, 1865, 3734 | 1 |
-| 250 ms | 3/3 | 720 ms | 1371 ms | 1371, 1363, 1850 | 0 |
+| Trial | Scene | Route | LLM calls | STT final (ms) | After final (ms) | Total (ms) | Outcome |
+|---|---|---|---:|---:|---:|---:|---|
+| 1 | label | `local` | 0 | 694 | 27 | 721 | correct |
+| 2 | motion | `local` | 0 | 708 | 47 | 754 | correct |
+| 3 | correction | `controls` | 1 | 746 | 541 | 1287 | correct |
+| 4 | label | `local` | 0 | 780 | 42 | 822 | correct |
+| 5 | motion | `local` | 0 | 745 | 39 | 784 | correct |
+| 6 | correction | `controls` | 1 | 715 | 691 | 1405 | correct |
+| 7 | label | `local` | 0 | 714 | 40 | 754 | correct |
+| 8 | motion | `local` | 0 | 730 | 41 | 771 | correct |
+| 9 | correction | `controls` | 1 | 702 | 1386 | 2087 | correct |
 
-The 150 ms setting shortened speech finalization in these three samples. Gemini response times were 8013 ms, 1276 ms and 1088 plus 3021 ms for correction. At 250 ms Gemini took 653 ms, 807 ms and 470 plus 1032 ms. This tiny adjacent comparison is dominated by observed provider variance and cannot show endpointing caused the Gemini difference. It also gives no evidence that lowering endpointing improves total latency. Keep 250 ms until a larger paired run indicates otherwise. Both sets are in runs/voice-e2e.jsonl.
+**Summary:** 9/9 correct, 0 wrong clicks, 0 timeouts, **6/9 under 1 second**, **median 784 ms** (range 721–2,087 ms), 3 total LLM calls. On all six local clicks, Deepgram `speech_final` accounts for 694–780 ms (~94%) and Reflex validation + dispatch accounts for 27–47 ms (~6%). All three corrections bypassed `local_match()` and resolved via OpenRouter with 1 call each.
+
+**Pure model-routed comparison runs (same session, `local_fast=False`):**
+- `1059356086` (Nova-3 250 ms, Gemini): 8/9 correct, 0 wrong, 1 timeout (7,986 ms), 0/9 < 1 s, median 1,376.5 ms (1,145–3,422 ms).
+- `1059493411` (Nova-3 250 ms, OpenRouter default): 9/9 correct, 0 wrong, 0 timeout, 1/9 < 1 s (`985 ms`), median 1,134 ms (985–1,707 ms).
+- `1059571065` (Flux v2 `eot=0.5`, OpenRouter default, 3 trials): 3/3 correct, 0 wrong, 0 timeout, 0/3 < 1 s, median 1,128 ms (1,112–1,139 ms; `post_final` 45–54 ms on label/motion, `stt_ms` 286 ms on correction).
+- `1059605401` (Nova-3 150 ms, OpenRouter default, 3 trials): 3/3 correct, 0 wrong, 0 timeout, 1/3 < 1 s (`987 ms`), median 1,715 ms (987–2,234 ms; `stt_ms` median 610 ms).
+- `1059668849` (Nova-3 250 ms, OpenRouter `sort=latency`): 9/9 correct, 0 wrong, 0 timeout, 3/9 < 1 s (`750, 750, 998 ms`), median 1,299 ms (750–1,858 ms).

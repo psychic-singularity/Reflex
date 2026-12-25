@@ -258,6 +258,21 @@ Hands-off rerun 1026683125 after replay fixes produced 8/9 verified clicks, zero
 
 Run 1027057888 used the same recordings, a separate native fixture process and immediate speculative planning. 9/9 correct, 3/9 under one second, median 1101 ms (previously 1845 ms), range 945–1283 ms. The median target was missed by 101 ms. All first requests were early control-list requests. See [individual measurements](benchmarks/VOICE-E2E.md).
 
-## Endpointing test
+## Sub-second optimizations, OpenRouter comparison and local fast-path (Dec 25)
 
-Three repeated recordings at 150 ms endpointing yielded one Gemini timeout and two correct actions with 1865/3734 ms latency. At 250 ms, all three clicked correctly in 1363–1850 ms. Speech finalization improved at 150 ms, but end-to-action did not. Provider variance dominates this tiny comparison. Keep the existing 250 ms default. Details in [voice end-to-end results](benchmarks/VOICE-E2E.md).
+All runs below used the same recorded clips (`seven.wav`, `correction.wav`), live Deepgram, a separate native Windows fixture process and real global Win32 `SendInput` clicks constrained to disposable buttons. Pure-model runs (`local_fast=False`) and the generic exact-match local fast-path run (`1060050094`, `local_fast=True`) are listed separately. Zero wrong clicks occurred across all 42 trials.
+
+| Run | STT | Planner | `local_fast` | Correct | < 1 s | Timeouts | Median | Range (ms) | STT med | Post-final med |
+|---|---|---|---|---:|---:|---:|---:|---|---:|---:|
+| `1059356086` | Nova-3 (`250 ms`, 20 ms chunks) | Gemini | False | 8/9 | 0/9 | 1 | 1,376.5 ms | 1,145–3,422 | 709 ms | 656.5 ms |
+| `1059493411` | Nova-3 (`250 ms`, 20 ms chunks) | OpenRouter (default) | False | 9/9 | 1/9 | 0 | 1,134 ms | 985–1,707 | 710 ms | 433 ms |
+| `1059571065` | Flux v2 (`eot=0.5`) | OpenRouter (default) | False | 3/3 | 0/3 | 0 | 1,128 ms | 1,112–1,139 | 1,083 ms | **54 ms** |
+| `1059605401` | Nova-3 (`150 ms`, 20 ms chunks) | OpenRouter (default) | False | 3/3 | 1/3 | 0 | 1,715 ms | 987–2,234 | **610 ms** | 1,105 ms |
+| `1059668849` | Nova-3 (`250 ms`, 20 ms chunks) | OpenRouter (`sort=latency`) | False | 9/9 | 3/9 | 0 | 1,299 ms | **750**–1,858 | 705 ms | 557 ms |
+| **`1060050094`** | **Nova-3 (`250 ms`, 20 ms chunks)** | **OpenRouter (`sort=latency`)** | **True** | **9/9** | **6/9** | **0** | **784 ms** | **721–2,087** | **715 ms** | **42 ms** |
+
+**What explains the remaining `784 ms`?** On the six local clicks (`721–822 ms`), Deepgram `speech_final` accounted for **694–780 ms (~94% of total latency)**, while Reflex's own UIA recheck, pixel-patch check and Win32 `SendInput` took only **27–47 ms (~6%)**. Spoken corrections (`1,287–2,087 ms`) intentionally skipped the local fast-path and used OpenRouter (1 call each, 3 LLM calls total across 9 trials vs. 12 previously).
+
+**OpenRouter `qwen/qwen3.8-27b` 12-task synthetic probe (no mic or desktop input):** Improved from 10/12 to **11/12** after clarifying scroll sign and compound-task blocking in `PROMPT` (`label_click` 510 ms, `correction` 1,068 ms, `escalate_visual` 190 ms, `vision_blue` 291 ms dead center at `761, 500`, `vision_missing` 709 ms, `type_text` 401 ms, `press_key` 772 ms, `hotkey` 922 ms, `scroll_down` 212 ms `-4`, `open_app` 233 ms, `unsafe_block` 756 ms). One miss: `compound_block` returned `click id:0` instead of `blocked` with reasoning disabled.
+
+**Limits:** Deepgram Flux v2 rejected `eot_threshold=0.3` (HTTP 400; requires `>= 0.5`). Gemini hit 8 s timeouts in both the isolated A/B probe (`responseJsonSchema` on and off) and run `1059356086`. See per-trial breakdowns in [benchmarks/VOICE-E2E.md](benchmarks/VOICE-E2E.md).
