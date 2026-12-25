@@ -237,3 +237,7 @@ A synthetic 1280 by 720 blue rectangle was submitted through next_action. The fi
 Five synthetic trials per condition used a fake control lookup (10 ms per pass), fake model (300 ms), one fixed target and one model call. Median final-text-to-dispatch was 347.2 ms without a partial and 98.8 ms with the same transcript 400 ms early. No early input occurred. This compares scheduling within the new design. It does not measure real speech or establish a speedup over local shortcuts.
 
 Live Gemini with four invented control names, no audio or real screen. First prompt omitted an optional flag twice (882 and 4672 ms), visual fallback matched at 379 ms. Second prompt matched the click, scroll and image routes in 535, 2334 and 740 ms but missed compound routing in 802 ms. Final prompt matched the click at 592 ms, visual escalation at 782 ms and compound escalation at 6127 ms. Scroll timed out at 8021 ms. These are individual provider decisions, excluding follow-up image inference, UI lookup and dispatch. No claim of sub-second end-to-end performance.
+
+## Standalone app launches
+
+A synthetic four-label Gemini request selected the expected ID in 1.72 s including setup. Deepgram connected and closed without audio in 1.45 s. Start menu inventory resolved Calculator, Notepad and Paint uniquely without launching them. The offline suite passed 53 tests in 5.905 s. No voice-to-launch measurement.

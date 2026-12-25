@@ -4,6 +4,7 @@ import ctypes.wintypes
 import os
 from pathlib import Path
 import tkinter as tk
+from apps import installed
 from planner import next_action
 
 from main import Agent, Desktop, httpx, listen, load_dotenv, user
@@ -97,14 +98,8 @@ async def run():
 
             def submit(text, final, end):
                 heard.config(text=("Heard • " if final else "Hearing • ") + text[:100])
-                if desktop.focus() == desktop.panel and text.lower() != "stop":
-                    if agent.task:
-                        agent.task.cancel()
-                    agent.version += 1
-                    agent.ready.clear()
-                    agent.text = ""
-                    info.config(text="Focus another app before speaking.")
-                    return
+                if final and not (agent.text == text and agent.completed.is_set() and not agent.final):
+                    info.config(text="Checking command…")
                 agent.submit(text, final, end)
 
             def ready():
@@ -137,6 +132,7 @@ async def run():
                 button.config(text="Preview", command=lambda: start(False))
                 status.config(text="Paused • microphone off", fg="white")
 
+        preload = asyncio.create_task(asyncio.to_thread(installed))
         pump = asyncio.create_task(ui())
         try:
             while not quit_now.is_set():

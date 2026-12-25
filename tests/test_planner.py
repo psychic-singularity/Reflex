@@ -1,7 +1,7 @@
 import asyncio
 import unittest
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 from PIL import Image
 from agent import Agent
 from planner import validate, run_task
@@ -209,3 +209,43 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
         await a.task
         self.assertIsInstance(planner.await_args.args[1], Image.Image)
         self.assertFalse(self.desktop.sent)
+
+    async def test_local_launch_from_panel_waits_for_final(self):
+        planner = AsyncMock()
+        a = self.setup_agent(planner)
+        self.desktop.panel = 1
+        with patch("apps.installed", return_value=[{"Name":"Sample App","AppID":"id"}]), \
+             patch("apps.activate", return_value=2) as activate:
+            a.submit("open sample app", False)
+            await asyncio.sleep(.20)
+            activate.assert_not_awaited()
+            a.submit("open sample app", True)
+            await a.task
+            activate.assert_awaited_once()
+        planner.assert_not_awaited()
+        self.assertIn("Focused Sample App", self.reports)
+
+    async def test_panel_preview_and_non_launch_stay_inert(self):
+        planner = AsyncMock()
+        a = self.setup_agent(planner, False)
+        self.desktop.panel = 1
+        with patch("apps.installed", return_value=[{"Name":"Example","AppID":"id"}]), \
+             patch("apps.activate") as activate:
+            a.submit("launch Example", True)
+            await a.task
+            self.assertIn("Preview open", self.reports)
+            a.live = True
+            a.submit("type something", True)
+            await a.task
+            activate.assert_not_awaited()
+        planner.assert_not_awaited()
+        self.assertFalse(self.desktop.sent)
+
+    async def test_paraphrased_launch_requires_spoken_name(self):
+        for name in ("Sample", "Invented"):
+            a = self.mapped(AsyncMock(return_value={"action":"open","name":name}))
+            with patch("apps.installed", return_value=[{"Name":"Sample","AppID":"id"}]), \
+                 patch("apps.activate", return_value=2) as activate:
+                a.submit("bring up Sample", True)
+                await a.task
+                self.assertEqual(activate.await_count, int(name == "Sample"))

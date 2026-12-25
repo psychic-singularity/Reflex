@@ -95,3 +95,7 @@ See [runtime flow](docs/FLOW.md), [known issues and fixes](docs/BUGS.md), [devel
 The voice panel always uses the generic planner (requires GEMINI_API_KEY). Press **Preview** to inspect the next action or **Start live** to opt into execution, then focus the target app before speaking.
 
 CLI preview: `python main.py --planner --command "write a greeting in the focused editor"`. Add `--live` to execute. Preview pauses before its first action. Tasks stop on foreground changes, uncertainty, timeout, or after 20 decisions. New instructions replace the current task; stop/F8 interrupts it. No application-specific rules are used by this route. Live reliability has not yet been measured.
+
+## Standalone app launches
+
+Press Start live and say “Open Calculator” after Listening appears. Explicit open, launch or start commands can run from the focused panel without a Gemini request when the installed name resolves uniquely. Preview resolves the name without launching. Speak the next instruction after the new window is focused.

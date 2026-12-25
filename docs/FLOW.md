@@ -45,3 +45,7 @@ Press Preview or Start live in the panel, or use `python main.py --planner --com
 The panel reads the foreground control list. A stable partial transcript can start one text-only request with numbered labels. A correction discards the draft. Final speech gates input. A direct result is checked and sent once, with a fresh identity and position check for mapped clicks. Duplicate labels stop the click.
 
 For a missing map, visual target or compound task, the planner sends a fresh screenshot after final speech and observes again after each input. Changed focus, uncertainty, timeout, stop or the step limit ends execution. Preview stops before dispatch.
+
+## Standalone app launches
+
+An explicit standalone launch waits for final speech, matches the installed Start menu inventory and uses the guarded activation helper. A unique match avoids Gemini even when the panel is focused. Other input still requires a different foreground window.

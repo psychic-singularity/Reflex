@@ -63,4 +63,8 @@ The panel and hybrid CLI with `--planner` pass the original transcript to Gemini
 
 Windows UI Automation collects enabled, visible, non-password controls from the foreground window using a cached query. The worker has a 250 ms wait limit and falls back to vision for more than 100 results. Only numbered names go to Gemini. Identity, bounds and the screenshot remain local for this decision. Gemini either requests one validated input, blocks the request or asks for an image. A control click must still match one unique label, runtime ID, bounds, foreground window, ownership and local image patch.
 
-If the map is unavailable or insufficient, the screenshot planner observes after each step. It stops on uncertainty, a changed foreground window, cancellation, a decision timeout of eight seconds, a 90-second budget or 20 loop iterations. A map decision can add one request before image planning. The panel masks its own rectangle during capture. Preview never sends input. Even simple panel requests depend on Gemini. Other CLI modes retain their baseline behavior without the planner.
+If the map is unavailable or insufficient, the screenshot planner observes after each step. It stops on uncertainty, a changed foreground window, cancellation, a decision timeout of eight seconds, a 90-second budget or 20 loop iterations. A map decision can add one request before image planning. The panel masks its own rectangle during capture. Preview never sends input. Most panel requests depend on Gemini, with a local exception for installed-app launches. Other CLI modes retain their baseline behavior without the planner.
+
+## Standalone app launches
+
+The panel preloads the installed-app inventory. Explicit launch requests reuse the existing local parser and activation helper. A planner-proposed open action requires a name from the transcript and a unique installed match. Activation ends the task. The panel blocks ordinary input into itself.

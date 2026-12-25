@@ -74,3 +74,7 @@ Reproduced an eight-second Gemini planner timeout with synthetic input. A retry 
 ## Speculative control list routing
 
 The former fast path depended on literal phrasing and could consume compound requests as typing. The panel now uses a Gemini decision over Windows control labels. Early tests showed an optional single-action flag was unreliable and the next-step prompt sometimes truncated a sequence. Separate whole-request classification from screenshot step planning. Tests cover early confirmation, correction, duplicate and moved controls, malformed IDs, missing maps, visual fallback and compound feedback. A live scroll request still timed out. No root cause for the network variability was established.
+
+## Standalone app launches
+
+The panel rejected commands while focused and the planner had no launch action. Navigating Start could invalidate foreground checks. Explicit app requests now resolve locally, and the model may propose a spoken app name for a standalone launch from another focused window. Tests verify final speech, preview, panel focus and rejection of invented names. Separately, a simulated one-pixel screen change rejected a scroll. The strict non-click guard remains in place.

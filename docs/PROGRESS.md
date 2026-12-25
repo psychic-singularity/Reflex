@@ -81,3 +81,7 @@ Compared the panel at 84f473b with benchmark agent 9e2e7d2. Planner sessions wai
 ## Speculative control list routing
 
 Replaced planner phrase checks with speculative Gemini routing over a bounded UI Automation map. Preserved the CLI baseline. Masked the panel in screenshots and removed its unused executor task. Followed the installed RTK.md guidance. All 50 offline tests passed. Synthetic text-only Gemini probes and a simulated overlap comparison are recorded in BENCHMARKS.md. No live microphone, Windows UI or input checks.
+
+## Standalone app launches
+
+Restored direct installed-app launch for finalized requests through the shared Start menu resolver. The panel preloads the inventory and accepts explicit launches while focused. 53 offline tests passed. Provider and inventory checks are in BENCHMARKS.md. No live microphone, window input or app launch.
