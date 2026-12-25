@@ -71,10 +71,11 @@ def decode(data, size):
 
 def provider_config():
     provider = os.getenv("PLANNER_PROVIDER", "gemini").strip().lower()
-    if provider not in ("gemini", "cerebras"):
-        raise ValueError("PLANNER_PROVIDER must be gemini or cerebras")
+    if provider not in ("gemini", "cerebras", "openrouter"):
+        raise ValueError("PLANNER_PROVIDER must be gemini, cerebras or openrouter")
     prefix = provider.upper()
-    model = os.getenv(prefix + "_MODEL", "qwen-3.8-27b" if provider == "cerebras" else "gemini-3.1-flash-lite")
+    default = {"gemini": "gemini-3.1-flash-lite", "cerebras": "qwen-3.8-27b", "openrouter": "qwen/qwen3.8-27b"}
+    model = os.getenv(prefix + "_MODEL", default[provider])
     return provider, model, prefix + "_API_KEY"
 
 
@@ -90,19 +91,24 @@ async def next_action(client, model, key, goal, image, *, provider="gemini"):
         parts.append({"inlineData": {"mimeType": "image/jpeg",
                                      "data": await asyncio.to_thread(encode, image)}})
     parts.append({"text": json.dumps(payload)})
-    if provider == "cerebras":
+    if provider in ("cerebras", "openrouter"):
         content = [{"type": "text", "text": json.dumps(payload)}]
         if not isinstance(image, list):
             content.insert(0, {"type": "image_url", "image_url": {
                 "url": "data:image/jpeg;base64," + parts[0]["inlineData"]["data"]}})
-        response = await client.post(
-            "https://api.cerebras.ai/v1/chat/completions",
-            headers={"Authorization": "Bearer " + key}, timeout=8, json={
-                "model": model, "reasoning_effort": "none",
-                "max_completion_tokens": 256,
-                "response_format": {"type": "json_object"},
-                "messages": [{"role": "system", "content": prompt},
-                             {"role": "user", "content": content}]})
+        body = {
+            "model": model,
+            "response_format": {"type": "json_object"},
+            "messages": [{"role": "system", "content": prompt},
+                         {"role": "user", "content": content}]}
+        if provider == "openrouter":
+            endpoint = "https://openrouter.ai/api/v1/chat/completions"
+            body.update(max_tokens=256, reasoning={"enabled": False})
+        else:
+            endpoint = "https://api.cerebras.ai/v1/chat/completions"
+            body.update(max_completion_tokens=256, reasoning_effort="none")
+        response = await client.post(endpoint,
+            headers={"Authorization": "Bearer " + key}, timeout=8, json=body)
         response.raise_for_status()
         choice = response.json()["choices"][0]
         if choice.get("finish_reason") != "stop":

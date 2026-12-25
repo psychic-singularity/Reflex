@@ -1,14 +1,14 @@
 import asyncio
 import json
 import unittest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import httpx
 from PIL import Image
 
 from agent import Agent
 from brain import point
-from planner import next_action
+from planner import next_action, provider_config
 
 
 class Tests(unittest.IsolatedAsyncioTestCase):
@@ -48,6 +48,37 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
                 self.assertEqual(await next_action(client, "qwen-3.8-27b", "fake", "choose one",
                                                    context, provider="cerebras"), {"action": "blocked"})
+
+    async def test_openrouter_text_image_and_truncation(self):
+        for context in (["Seven"], Image.new("RGB", (100, 100))):
+            for finish in ("stop", "length"):
+                def reply(request):
+                    self.assertEqual(str(request.url), "https://openrouter.ai/api/v1/chat/completions")
+                    self.assertEqual(request.headers["authorization"], "Bearer fake")
+                    body = json.loads(request.content)
+                    self.assertEqual(body["reasoning"], {"enabled": False})
+                    self.assertEqual(body["max_tokens"], 256)
+                    content = body["messages"][1]["content"]
+                    if isinstance(context, list):
+                        self.assertEqual(json.loads(content[-1]["text"])["controls"], {"0": "Seven"})
+                    else:
+                        self.assertTrue(content[0]["image_url"]["url"].startswith("data:image/jpeg;base64,"))
+                    return httpx.Response(200, json={"choices": [{
+                        "finish_reason": finish, "message": {"content": '{"action":"blocked"}'}}]})
+                async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
+                    call = next_action(client, "qwen/qwen3.8-27b", "fake",
+                                       "choose one", context, provider="openrouter")
+                    if finish == "stop":
+                        self.assertEqual(await call, {"action": "blocked"})
+                    else:
+                        with self.assertRaises(ValueError):
+                            await call
+
+    def test_openrouter_config(self):
+        with patch.dict("os.environ", {"PLANNER_PROVIDER": "openrouter"}, clear=True):
+            self.assertEqual(provider_config(), ("openrouter", "qwen/qwen3.8-27b", "OPENROUTER_API_KEY"))
+        with patch.dict("os.environ", {"PLANNER_PROVIDER": "openrouter", "OPENROUTER_MODEL": "custom"}, clear=True):
+            self.assertEqual(provider_config()[1], "custom")
 
     async def test_sequential_timeout_does_not_end_next_turn(self):
         desk = AsyncMock()

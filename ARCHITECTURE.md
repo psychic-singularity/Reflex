@@ -29,3 +29,7 @@ The published trials measured an older revision. New harness runs restrict dispa
 ## Optional Cerebras planner
 
 Set PLANNER_PROVIDER=cerebras, CEREBRAS_API_KEY in .env and CEREBRAS_MODEL=qwen-3.8-27b. The selected provider handles both labels and screenshots through the existing HTTP client, prompt and action validator. Reasoning is disabled and responses are limited to 256 tokens. Gemini remains the default. No live provider test was run.
+
+## OpenRouter
+
+Set PLANNER_PROVIDER=openrouter, OPENROUTER_API_KEY and OPENROUTER_MODEL=qwen/qwen3.8-27b in .env. OpenRouter shares the Cerebras chat completion adapter, existing HTTP client and action validation. Requests disable reasoning and cap output at 256 tokens.
