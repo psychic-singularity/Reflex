@@ -34,13 +34,12 @@ Edit the local `.env` file and restart Reflex after changes. Keep this file priv
 | Setting | Purpose |
 |---|---|
 | `DEEPGRAM_API_KEY` | [Deepgram](https://console.deepgram.com/) streams speech from the default microphone. Allow microphone access for desktop apps. |
-| `DEEPGRAM_MODEL` | Defaults to `nova-3` (`20 ms` chunks); set `flux-general-en` for Deepgram Flux v2 turn-taking. |
+| `PLANNER_PROVIDER` | `openrouter` in `.env.example` (used in run `1060050094`). `gemini` and `cerebras` remain supported in `planner.py`. |
+| `OPENROUTER_API_KEY` | [OpenRouter](https://openrouter.ai/keys) key for fallback control/vision routing. |
+| `OPENROUTER_MODEL` | Defaults to `qwen/qwen3.8-27b` (`reasoning` disabled, `provider.sort="latency"`). |
+| `DEEPGRAM_MODEL` | Defaults to `nova-3` (`20 ms` chunks); `flux-general-en` is optional for Deepgram Flux v2. |
 | `DEEPGRAM_ENDPOINTING` | Trailing-silence ms for Nova-3 finalization (default `250`). |
 | `DEEPGRAM_HOST` | Optional Deepgram host override (default `api.deepgram.com`). |
-| `PLANNER_PROVIDER` | `gemini` (default), `openrouter`, or `cerebras`. |
-| `GEMINI_API_KEY` / `GEMINI_MODEL` | [Google AI Studio](https://aistudio.google.com/apikey) key; defaults to `gemini-3.1-flash-lite`. |
-| `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` | Optional OpenRouter key; defaults to `qwen/qwen3.8-27b` (`reasoning` disabled, `provider.sort="latency"`). |
-| `CEREBRAS_API_KEY` / `CEREBRAS_MODEL` | Optional Cerebras key; defaults to `qwen-3.8-27b` (`reasoning_effort="none"`). |
 
 **Privacy and input.** While listening, audio goes to Deepgram. With a cloud planner enabled, a request can include the full primary display and command text, even during preview or an unfinished sentence. Services may charge for usage. Close sensitive content first. Live actions can type, submit searches or close windows without a confirmation dialog.
 
