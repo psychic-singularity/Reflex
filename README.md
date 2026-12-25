@@ -1,3 +1,5 @@
+
+https://github.com/user-attachments/assets/435e56fc-971b-447c-82d8-8d7f24948380
 <div align="center">
 
 # Reflex
@@ -12,7 +14,10 @@ Decoupled 30 FPS screen observation, streaming speech, generic UI Automation fas
 
 <br/>
 
-[![Watch the Reflex demo walkthrough](docs/demo-banner.svg)](https://github.com/psychic-singularity/Reflex/blob/main/docs/reflex-demo.mp4)
+
+
+https://github.com/user-attachments/assets/f2e890e8-16a4-4c41-934c-5724a75a513d
+
 
 **[Play Demo Video (`docs/reflex-demo.mp4`)](https://github.com/psychic-singularity/Reflex/blob/main/docs/reflex-demo.mp4)** · **[Direct Download](https://github.com/psychic-singularity/Reflex/raw/main/docs/reflex-demo.mp4)**
 
