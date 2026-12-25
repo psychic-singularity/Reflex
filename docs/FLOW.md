@@ -16,7 +16,7 @@ flowchart TD
     G -->|No| R[Reject this command]
 ```
 
-In hybrid mode, “Click seven” can start a draft while the user speaks. If controls are missing or insufficient, screenshot inference can also start on partial speech. A correction cancels the draft. Before clicking, Reflex checks the selected control again. A changed target cancels that instruction. The next instruction starts independently.
+In hybrid mode, “Click seven” can start a draft while the user speaks. If controls are missing or insufficient, screenshot inference can also start on partial speech. The first word starts context collection. One correction can start a replacement draft. Further changes cancel it and wait for final speech. Before clicking, Reflex checks the selected control again. A changed target cancels that instruction. The next instruction starts independently.
 
 For keyboard commands the focused control must stay the same. For scrolling keep the pointer over the intended area. An unrelated animation does not block either check.
 

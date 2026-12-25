@@ -117,6 +117,65 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.desktop.sent, [("click",50,50)])
         self.assertEqual((a.calls, self.lookup.await_count), (1,2))
 
+    async def test_only_one_replacement_then_latest_final(self):
+        requests = asyncio.Queue()
+        active = peak = 0
+
+        async def plan(text, context):
+            nonlocal active, peak
+            active += 1
+            peak = max(peak, active)
+            requests.put_nowait(text)
+            try:
+                if text != "press tab":
+                    await asyncio.Event().wait()
+                return {"action": "key", "key": "tab"}
+            finally:
+                await asyncio.sleep(0)
+                active -= 1
+
+        a = self.mapped(plan)
+        async with asyncio.timeout(2):
+            for text in ("press left", "press right"):
+                a.submit(text, False)
+                self.assertEqual(await requests.get(), text)
+            a.submit("press down", False)
+            await asyncio.sleep(0)
+            await asyncio.sleep(0)
+            self.assertEqual(a.calls, 2)
+            self.assertFalse(self.desktop.sent)
+            a.submit("press tab", True)
+            await a.task
+        self.assertEqual((a.calls, peak), (3, 1))
+        self.assertEqual(self.desktop.sent, [("key", "tab")])
+
+    async def test_first_word_prefetch_and_fresh_context_each_turn(self):
+        plan = AsyncMock(return_value={"action": "key", "key": "tab"})
+        a = self.mapped(plan)
+        self.desktop.input_context = AsyncMock(wraps=self.desktop.input_context)
+        for turn in range(2):
+            self.desktop.context = (turn + 1, None)
+            a.submit("press", False)
+            async with asyncio.timeout(1):
+                while self.lookup.await_count < turn + 1 or self.desktop.input_context.await_count < 2*turn + 1:
+                    await asyncio.sleep(0)
+            self.assertEqual(plan.await_count, turn)
+            a.submit("press tab", True)
+            await a.task
+        self.assertEqual(self.desktop.sent, [("key", "tab")] * 2)
+
+    async def test_click_does_not_wait_for_keyboard_context(self):
+        a = self.mapped(AsyncMock(return_value={"action": "click", "id": 0}))
+        pending = asyncio.Event()
+        async def slow(window):
+            pending.set()
+            await asyncio.Event().wait()
+        self.desktop.input_context = slow
+        a.submit("choose seven", True)
+        await asyncio.wait_for(a.task, 1)
+        self.assertTrue(pending.is_set())
+        self.assertEqual(self.desktop.sent, [("click", 50, 50)])
+
     async def test_revised_draft_never_sent(self):
         started = asyncio.Event()
         async def plan(goal, context):

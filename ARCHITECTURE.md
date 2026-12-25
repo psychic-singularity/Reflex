@@ -10,7 +10,7 @@ The panel and CLI create the same Agent. Each new transcript revision cancels pe
 | Concurrent | Two-word partial or final | Latest screenshot |
 | Sequential | Final speech | On-demand screenshot |
 
-Speech streams to Deepgram Nova-3. An interim transcript of at least two words can start a draft immediately. A changed transcript discards the draft. One draft can include a control query followed by a screenshot request. If speech changes after a request starts, its replacement waits for final speech. Final speech gates every dispatch. Concurrent and hybrid capture at a target of 30 FPS and replace the previous frame. Idle capture makes no Gemini calls.
+Speech streams to Deepgram Nova-3. An interim transcript of at least two words can start a draft immediately. A changed transcript discards the draft. One draft can include a control query followed by a screenshot request. The first interim starts context collection for the original window. One revised interim can replace an active draft. Further revisions cancel stale work and wait for final speech. Click validation overlaps the control recheck and fresh capture. Final speech gates every dispatch. Concurrent and hybrid capture at a target of 30 FPS and replace the previous frame. Idle capture makes no Gemini calls.
 
 ## Decision
 

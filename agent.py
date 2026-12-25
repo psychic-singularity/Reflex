@@ -15,7 +15,10 @@ class Agent:
         self.live, self.report, self.clicks_only = live, report, clicks_only
         self.latest = self.task = self.action = None
         self.version = self.calls = 0
-        self.final = self.drafted = False
+        self.final = False
+        self.drafts = 0
+        self.inference = asyncio.Lock()
+        self.context_task = self.map_task = None
         self.text, self.route = "", "local"
         self.finalized = asyncio.Event()
         self.completed = asyncio.Event()
@@ -35,8 +38,10 @@ class Agent:
             return
         if not text or self.stop.is_set():
             return
-        if self.final:
-            self.drafted = False
+        if self.final or not self.text:
+            self.clear_context()
+            self.drafts = 0
+            self.window = self.desktop.focus()
         if self.text != text or self.final:
             self.completed.clear()
             self.finalized.clear()
@@ -44,12 +49,26 @@ class Agent:
             if self.task:
                 self.task.cancel()
             self.task = self.action = None
-            self.text, self.window = text, self.desktop.focus()
+            self.text = text
         self.final, self.end = final, end
         if final:
             self.finalized.set()
         if self.task is None and (final or self.mode != "sequential"):
             self.task = asyncio.create_task(self.run(self.version, text, self.window))
+
+    def clear_context(self):
+        for task in (self.context_task, self.map_task):
+            if task:
+                if task.done() and not task.cancelled():
+                    task.exception()
+                else:
+                    task.cancel()
+        self.context_task = self.map_task = None
+
+    async def read_controls(self, window):
+        frame = self.latest or await self.desktop.capture()
+        entries = await self.desktop.accessibility.controls(window, frame.size)
+        return frame, entries
 
     async def run(self, version, text, window):
         started = now()
@@ -66,6 +85,9 @@ class Agent:
             result = f"Gemini HTTP {error.response.status_code}"
         except Exception as error:
             result = "Action stopped • " + type(error).__name__
+        finally:
+            if version == self.version:
+                self.clear_context()
         if current():
             self.completed.set()
             elapsed = round((now() - (self.end or started)) * 1000)
@@ -78,7 +100,7 @@ class Agent:
             return "Focus another app before speaking"
         launch = apps.request(normalize_command(text).lower().rstrip(".!?"))
         panel = window == getattr(d, "panel", None)
-        if launch or panel or self.drafted or len(text.split()) < 2:
+        if launch or panel:
             await self.finalized.wait()
         if not current() or window != d.focus():
             return "Focus changed"
@@ -89,20 +111,30 @@ class Agent:
         if panel:
             return "Focus another app before speaking"
 
-        async def ask(context):
-            if not current() or window != d.focus():
-                raise RuntimeError("Focus changed")
-            self.calls += 1
-            self.drafted = True
-            return await asyncio.wait_for(self.planner(text, context), 8)
+        if self.mode == "hybrid" and getattr(d, "accessibility", None) and self.map_task is None:
+            self.map_task = asyncio.create_task(self.read_controls(window))
+        if self.live and not self.clicks_only and self.context_task is None:
+            self.context_task = asyncio.create_task(d.input_context(window))
+        if len(text.split()) < 2 or self.drafts >= 2:
+            await self.finalized.wait()
 
-        access = getattr(d, "accessibility", None) if self.mode == "hybrid" else None
+        # A control query and its image fallback belong to the same draft.
+        started = False
+        async def ask(context):
+            nonlocal started
+            async with self.inference:
+                if not current() or window != d.focus():
+                    raise RuntimeError("Focus changed")
+                if not started and not self.final:
+                    self.drafts += 1
+                started = True
+                self.calls += 1
+                async with asyncio.timeout(8):
+                    return await self.planner(text, context)
+
         entries = []
-        if access:
-            frame = self.latest or await d.capture()
-            entries = await access.controls(window, frame.size)
-        # Capture the input destination before inference, even if the action is unknown.
-        context = await d.input_context(window) if self.live and not self.clicks_only else None
+        if self.map_task:
+            frame, entries = await asyncio.shield(self.map_task)
         if entries:
             self.route = "controls"
             raw = await ask([name for name, _ in entries])
@@ -129,6 +161,9 @@ class Agent:
             return await apps.perform(d, action, window, self.live, current)
         if not self.live:
             return "Preview " + kind
+        context = None
+        if kind != "click":
+            context = await asyncio.shield(self.context_task)
         if kind in ("key", "type", "hotkey") and context[0] is None:
             return "Cannot verify keyboard focus"
         if kind == "scroll" and context[1] is None:
@@ -145,11 +180,13 @@ class Agent:
         if action[0] == "click":
             if target:
                 label, original = target
-                controls = await d.accessibility.controls(window, frame.size)
+                fresh, controls = await asyncio.gather(
+                    d.capture(), d.accessibility.controls(window, frame.size))
                 matches = [t for name, t in controls if name.casefold() == label.casefold()]
                 if matches != [original]:
                     return False
-            fresh = await d.capture()
+            else:
+                fresh = await d.capture()
             return d.owns_point(window, *action[1:]) and unchanged(frame, fresh, *action[1:])
         # Only the destination matters. A blinking caret or clock is harmless.
         after = await d.input_context(window)
