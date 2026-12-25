@@ -1,11 +1,40 @@
 """Resolve spoken application names against the Windows Start menu only."""
 import asyncio
 import ctypes
+from ctypes import wintypes
 import json
 import os
 import re
 import subprocess
 from functools import lru_cache
+
+_user = ctypes.windll.user32
+_kernel = ctypes.windll.kernel32
+_user.GetForegroundWindow.restype = wintypes.HWND
+_user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+_user.GetWindowThreadProcessId.restype = wintypes.DWORD
+_user.IsWindowVisible.argtypes = [wintypes.HWND]
+_user.IsWindowVisible.restype = wintypes.BOOL
+_user.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+_user.GetWindowTextLengthW.restype = ctypes.c_int
+_user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+_user.GetWindowTextW.restype = ctypes.c_int
+_user.IsIconic.argtypes = [wintypes.HWND]
+_user.IsIconic.restype = wintypes.BOOL
+_user.ShowWindowAsync.argtypes = [wintypes.HWND, ctypes.c_int]
+_user.ShowWindowAsync.restype = wintypes.BOOL
+_user.SetForegroundWindow.argtypes = [wintypes.HWND]
+_user.SetForegroundWindow.restype = wintypes.BOOL
+_user.BringWindowToTop.argtypes = [wintypes.HWND]
+_user.BringWindowToTop.restype = wintypes.BOOL
+_user.AllowSetForegroundWindow.argtypes = [wintypes.DWORD]
+_user.AllowSetForegroundWindow.restype = wintypes.BOOL
+_user.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
+_user.AttachThreadInput.restype = wintypes.BOOL
+_user.EnumWindows.argtypes = [ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM), wintypes.LPARAM]
+_user.EnumWindows.restype = wintypes.BOOL
+_kernel.GetCurrentThreadId.restype = wintypes.DWORD
+_ASFW_ANY = 0xFFFFFFFF
 
 
 def normalize(text):
@@ -93,7 +122,7 @@ def find_window(name, appid):
     user = ctypes.windll.user32
     found = []
 
-    @ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     def visit(hwnd, _):
         if user.IsWindowVisible(hwnd) and user.GetWindowTextLengthW(hwnd):
             cloaked = ctypes.c_ulong()
@@ -110,9 +139,28 @@ def find_window(name, appid):
 
 def request_focus(hwnd):
     user = ctypes.windll.user32
+    kernel = ctypes.windll.kernel32
+    hwnd = wintypes.HWND(hwnd)
+    user.AllowSetForegroundWindow(_ASFW_ANY)
     if user.IsIconic(hwnd):
         user.ShowWindowAsync(hwnd, 9)  # SW_RESTORE
+    else:
+        user.ShowWindowAsync(hwnd, 5)  # SW_SHOW
     user.SetForegroundWindow(hwnd)
+    if user.GetForegroundWindow() == hwnd.value:
+        return
+    # Windows can keep focus on the dialog box that spawned or triggered the launch.
+    # Temporarily attach thread input to the current foreground window so focus transfers.
+    fg = user.GetForegroundWindow()
+    cur_tid = kernel.GetCurrentThreadId()
+    fg_tid = user.GetWindowThreadProcessId(fg, None) if fg else 0
+    attached = bool(fg_tid and fg_tid != cur_tid and user.AttachThreadInput(cur_tid, fg_tid, True))
+    try:
+        user.BringWindowToTop(hwnd)
+        user.SetForegroundWindow(hwnd)
+    finally:
+        if attached:
+            user.AttachThreadInput(cur_tid, fg_tid, False)
 
 
 async def activate(desktop, name, appid, current, timeout=6):
@@ -126,6 +174,7 @@ async def activate(desktop, name, appid, current, timeout=6):
             break
         if not hwnd:
             if not launched:
+                ctypes.windll.user32.AllowSetForegroundWindow(_ASFW_ANY)
                 os.startfile("shell:AppsFolder\\" + appid)
                 launched = True
         elif desktop.focus() != hwnd or ctypes.windll.user32.IsIconic(hwnd):

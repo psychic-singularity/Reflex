@@ -68,3 +68,38 @@ class AppCommands(unittest.IsolatedAsyncioTestCase):
         with patch("apps.find_window", return_value=None), patch("apps.os.startfile") as launch:
             self.assertIsNone(await activate(Mock(), "Example", "A", Mock(side_effect=[True,False])))
             launch.assert_not_called()
+
+    def test_request_focus_attaches_thread_and_detaches(self):
+        from unittest.mock import Mock
+        import apps
+        fake_user = Mock()
+        fake_user.IsIconic.return_value = False
+        fake_user.GetForegroundWindow.return_value = 111
+        fake_user.GetWindowThreadProcessId.return_value = 222
+        fake_user.AttachThreadInput.return_value = True
+        fake_kernel = Mock()
+        fake_kernel.GetCurrentThreadId.return_value = 333
+        with patch.object(apps.ctypes.windll, "user32", fake_user), \
+             patch.object(apps.ctypes.windll, "kernel32", fake_kernel):
+            apps.request_focus(999)
+        fake_user.AllowSetForegroundWindow.assert_called_once_with(0xFFFFFFFF)
+        fake_user.BringWindowToTop.assert_called_once()
+        fake_user.AttachThreadInput.assert_any_call(333, 222, True)
+        fake_user.AttachThreadInput.assert_any_call(333, 222, False)
+        self.assertEqual(fake_user.SetForegroundWindow.call_count, 2)
+
+    async def test_launch_allows_foreground_transfer(self):
+        from unittest.mock import AsyncMock, Mock
+        import apps
+        fake_user = Mock()
+        fake_user.IsIconic.return_value = False
+        desktop = Mock()
+        desktop.focus.return_value = 2
+        desktop.accessibility.focus_window = AsyncMock()
+        with patch.object(apps.ctypes.windll, "user32", fake_user), \
+             patch("apps.find_window", side_effect=[None, 2]), \
+             patch("apps.os.startfile") as launch, \
+             patch("apps.foreground", return_value=True):
+            self.assertEqual(await apps.activate(desktop, "Example", "A", lambda: True), 2)
+        fake_user.AllowSetForegroundWindow.assert_called_once_with(0xFFFFFFFF)
+        launch.assert_called_once_with("shell:AppsFolder\\A")
