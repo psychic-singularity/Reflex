@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import tkinter as tk
 from apps import installed
+from planner import provider_config
 from main import Agent, Desktop, model_client, httpx, listen, load_dotenv, user
 
 load_dotenv(Path(__file__).with_name(".env"))
@@ -57,7 +58,7 @@ async def run():
     info = line("Press Preview or Start live, then focus your app.")
     heard = line("Waiting for speech")
     heard.configure(wraplength=455, justify="left")
-    line("Deepgram receives audio. Gemini receives speech text, UI labels or screenshots.")
+    line("Deepgram receives audio. The selected planner receives speech text, UI labels or screenshots.")
     line("F8 or “stop” ends listening.")
     button = tk.Button(root, text="Preview", font=("Segoe UI", 11), command=lambda: start(False))
     button.pack(fill="x", pady=5)
@@ -78,7 +79,12 @@ async def run():
 
     async with httpx.AsyncClient(timeout=6) as client:
         async def session():
-            if not os.getenv("DEEPGRAM_API_KEY") or not os.getenv("GEMINI_API_KEY"):
+            try:
+                _, _, key_name = provider_config()
+            except ValueError as error:
+                info.config(text=str(error))
+                return
+            if not os.getenv("DEEPGRAM_API_KEY") or not os.getenv(key_name):
                 info.config(text="Missing API key. Update .env and restart.")
                 return
             if live_input:

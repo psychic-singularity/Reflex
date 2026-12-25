@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 from PIL import Image
 
 from agent import Agent
-from planner import next_action
+from planner import next_action, provider_config
 from speech import listen
 
 user = ctypes.windll.user32
@@ -83,19 +83,20 @@ async def monitor(agent):
 
 
 def model_client(client):
-    model = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
-    key = os.environ["GEMINI_API_KEY"]
-    return lambda text, context: next_action(client, model, key, text, context)
+    provider, model, key_name = provider_config()
+    key = os.environ[key_name]
+    return lambda text, context: next_action(client, model, key, text, context, provider=provider)
 
 
 async def run(args):
     load_dotenv(Path(__file__).with_name(".env"))
-    key = os.getenv("GEMINI_API_KEY")
+    _, _, key_name = provider_config()
+    key = os.getenv(key_name)
     voice = os.getenv("DEEPGRAM_API_KEY")
     if not args.command and not voice:
         raise SystemExit("Set DEEPGRAM_API_KEY in .env or use --command")
     if not key:
-        raise SystemExit("Set GEMINI_API_KEY in .env")
+        raise SystemExit(f"Set {key_name} in .env")
     if args.live:
         import pyautogui
     print("LIVE INPUT" if args.live else "Preview only", "Focus the target within 3 seconds.")

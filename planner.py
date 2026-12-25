@@ -1,6 +1,7 @@
 """One screen-grounded next action per request; no application profiles."""
 import asyncio
 import json
+import os
 
 from brain import encode, point
 
@@ -68,7 +69,16 @@ def decode(data, size):
     raise ValueError("Invalid planner action")
 
 
-async def next_action(client, model, key, goal, image):
+def provider_config():
+    provider = os.getenv("PLANNER_PROVIDER", "gemini").strip().lower()
+    if provider not in ("gemini", "cerebras"):
+        raise ValueError("PLANNER_PROVIDER must be gemini or cerebras")
+    prefix = provider.upper()
+    model = os.getenv(prefix + "_MODEL", "qwen-3.8-27b" if provider == "cerebras" else "gemini-3.1-flash-lite")
+    return provider, model, prefix + "_API_KEY"
+
+
+async def next_action(client, model, key, goal, image, *, provider="gemini"):
     payload = {"goal": goal}
     parts = []
     if isinstance(image, list):
@@ -80,6 +90,26 @@ async def next_action(client, model, key, goal, image):
         parts.append({"inlineData": {"mimeType": "image/jpeg",
                                      "data": await asyncio.to_thread(encode, image)}})
     parts.append({"text": json.dumps(payload)})
+    if provider == "cerebras":
+        content = [{"type": "text", "text": json.dumps(payload)}]
+        if not isinstance(image, list):
+            content.insert(0, {"type": "image_url", "image_url": {
+                "url": "data:image/jpeg;base64," + parts[0]["inlineData"]["data"]}})
+        response = await client.post(
+            "https://api.cerebras.ai/v1/chat/completions",
+            headers={"Authorization": "Bearer " + key}, timeout=8, json={
+                "model": model, "reasoning_effort": "none",
+                "max_completion_tokens": 256,
+                "response_format": {"type": "json_object"},
+                "messages": [{"role": "system", "content": prompt},
+                             {"role": "user", "content": content}]})
+        response.raise_for_status()
+        choice = response.json()["choices"][0]
+        if choice.get("finish_reason") != "stop":
+            raise ValueError("Incomplete planner response")
+        return json.loads(choice["message"]["content"])
+    if provider != "gemini":
+        raise ValueError("Unknown planner provider")
     config = {"responseMimeType": "application/json"}
     if model == "gemini-3.1-flash-lite":
         config["thinkingConfig"] = {"thinkingLevel": "minimal"}

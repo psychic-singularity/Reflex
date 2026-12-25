@@ -25,3 +25,7 @@ The planner validates a single JSON action. A model-selected application name mu
 The agent checks command version, stop state and foreground window. Clicks require a stable 64 by 48 pixel patch and window ownership. Mapped clicks also require the same unique control, identity and bounds. Typing, hotkeys and keys require the same enabled, non-password UI Automation focus identity. Scrolling requires the same underlying window and pointer position within eight pixels. Neither requires a pixel-perfect display.
 
 The published trials measured an older revision. New harness runs restrict dispatch to fixture clicks and use separate output files. See [benchmarks](BENCHMARKS.md).
+
+## Optional Cerebras planner
+
+Set PLANNER_PROVIDER=cerebras, CEREBRAS_API_KEY in .env and CEREBRAS_MODEL=qwen-3.8-27b. The selected provider handles both labels and screenshots through the existing HTTP client, prompt and action validator. Reasoning is disabled and responses are limited to 256 tokens. Gemini remains the default. No live provider test was run.

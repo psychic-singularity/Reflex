@@ -80,9 +80,9 @@ class Agent:
             result = await self.decide(text, window, current)
         except (TimeoutError, httpx.TimeoutException):
             self.action = ("timeout",)
-            result = "Gemini timed out"
+            result = "Planner timed out"
         except httpx.HTTPStatusError as error:
-            result = f"Gemini HTTP {error.response.status_code}"
+            result = f"Planner HTTP {error.response.status_code}"
         except Exception as error:
             result = "Action stopped • " + type(error).__name__
         finally:

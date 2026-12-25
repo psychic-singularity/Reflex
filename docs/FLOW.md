@@ -21,3 +21,7 @@ In hybrid mode, “Click seven” can start a draft while the user speaks. If co
 For keyboard commands the focused control must stay the same. For scrolling keep the pointer over the intended area. An unrelated animation does not block either check.
 
 See [architecture](../ARCHITECTURE.md) for mode differences and [historical results](../BENCHMARKS-PACED.md) for the frozen benchmark.
+
+## Optional Cerebras planner
+
+Set PLANNER_PROVIDER=cerebras, CEREBRAS_API_KEY in .env and CEREBRAS_MODEL=qwen-3.8-27b. The selected provider handles both labels and screenshots through the existing HTTP client, prompt and action validator. Reasoning is disabled and responses are limited to 256 tokens. Gemini remains the default. No live provider test was run.

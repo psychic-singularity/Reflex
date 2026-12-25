@@ -64,3 +64,7 @@ For a CLI preview, run `python main.py --command "click seven"` from the activat
 If keyboard focus cannot be verified, focus an enabled, non-password field. A changed target or window cancels the current action. A timeout ends the command and leaves the voice session listening. Check the result before repeating it.
 
 [Runtime flow](docs/FLOW.md) · [Known issues](docs/BUGS.md) · [Progress](docs/PROGRESS.md) · [Project goals](TARGET.md)
+
+## Optional Cerebras planner
+
+Set PLANNER_PROVIDER=cerebras, CEREBRAS_API_KEY in .env and CEREBRAS_MODEL=qwen-3.8-27b. The selected provider handles both labels and screenshots through the existing HTTP client, prompt and action validator. Reasoning is disabled and responses are limited to 256 tokens. Gemini remains the default. No live provider test was run.
