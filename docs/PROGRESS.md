@@ -151,3 +151,7 @@ User approved live recorded-voice fixture runs (`benchmarks/voice_e2e.py --recor
 ## Submission documentation refresh
 
 Updated `README.md`, `BENCHMARKS.md`, `benchmarks/VOICE-E2E.md`, and `docs/CHALLENGES.docx` with run `1060050094` (**784 ms** median, 9/9 correct, 0 wrong, 0 timeouts, 3 LLM calls), all five pure-model comparison runs, the 11/12 OpenRouter synthetic probe, and the latency breakdown (~94% Deepgram `speech_final`, ~6% Reflex validation + Win32 `SendInput`). Kept historical 150-trial frozen benchmarks separated.
+
+## Trim benchmarks to Sequential vs. latest run
+
+Simplified `BENCHMARKS.md`, `benchmarks/VOICE-E2E.md`, and `README.md` to compare only the paced Sequential baseline (`1,646 ms` median, 0/20 < 1 s, 16/20 correct, 4 timeouts, 25 LLM calls) against the latest Reflex run `1060050094` (`784 ms` median, 6/9 < 1 s, 9/9 correct, 0 timeouts, 3 LLM calls), with a clear method note. Raw CSV files remain intact for auditability.

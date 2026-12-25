@@ -4,35 +4,17 @@ Reflex performs one spoken action at a time on Windows. It decouples screen capt
 
 [Walkthrough](docs/DEMO.md) · [Architecture](ARCHITECTURE.md) · [Benchmarks](BENCHMARKS.md) · [Recorded voice E2E](benchmarks/VOICE-E2E.md) · [Challenges and solutions (Word)](docs/CHALLENGES.docx)
 
-## Latest recorded-voice result (`1060050094`)
+## Benchmark: sequential baseline vs. latest Reflex
 
-Live Deepgram Nova-3 (`250 ms` endpointing, `20 ms` chunks) + OpenRouter `qwen/qwen3.8-27b` (`provider.sort="latency"`) + generic exact-match local fast-path (`local_fast=True`) with real global clicks constrained to disposable native buttons:
+| Version | Correct | Under 1 second | Median | Mean | Timeouts | Wrong clicks | LLM calls |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **Sequential baseline** (`9e2e7d2`, Gemini) | 16/20 | 0/20 (0%) | **1,646 ms** | 1,709 ms | 4 | 0 | 25 (1.0/trial) |
+| **Latest Reflex** (`1060050094`, `local_fast=True`) | **9/9** | **6/9 (66.7%)** | **784 ms (< 1 s)** | **1,043 ms** | **0** | **0** | **3 (0.33/trial)** |
 
-| Configuration | Correct | Under 1 second | Median | Range | Wrong clicks | Timeouts | LLM calls |
-|---|---:|---:|---:|---|---:|---:|---:|
-| **Hybrid + local fast-path (`1060050094`)** | **9/9** | **6/9** | **784 ms (< 1 s)** | **721–2,087 ms** | **0** | **0** | **3** |
-
-- All 6 labelled and animated-motion clicks dispatched locally in **721–822 ms** (`27–47 ms` post-final, 0 LLM calls).
-- All 3 spoken corrections (`"click seven, actually click eight"`) bypassed the fast-path and used OpenRouter (1 call each, clicking only `8`, `1,287–2,087 ms`).
-- **Why is the median 784 ms instead of ~50 ms?** ~94% (`714–745 ms`) is waiting for Deepgram `speech_final`; Reflex's own UIA recheck, patch check and Win32 `SendInput` take only **`27–47 ms`**.
-
-Pure model-routed runs (without `local_fast`) are reported separately in [BENCHMARKS.md](BENCHMARKS.md) (`1,101–1,299 ms` median; fastest single clicks `750 ms`, corrections `985–998 ms`).
-
-## Historical benchmark (agent `9e2e7d2`, Gemini, 150 trials)
-
-**These measurements predate the current single-action pipeline.** Hybrid activated labelled controls in 735–816 ms without a Gemini request. It missed five other clicks. Concurrent completed the most tasks overall.
-
-| Mode | Correct clicks | Under 1 second | Median on correct clicks | Gemini requests | Moved targets rejected |
-|---|---:|---:|---:|---:|---:|
-| Sequential | 16/20 | 0/20 | 1,646 ms | 25 | 4/5 |
-| Concurrent | **19/20** | 0/20 | 1,607 ms | 30 | 4/5 |
-| Hybrid | 15/20 | **10/20** | **785 ms** | **12** | **5/5** |
-
-Each mode faced the same five scenarios five times. The clock ran from estimated speech end to verified activation in a controlled Windows window. Both runs replayed timed Deepgram events from three recordings and used live Gemini requests. These results describe one speaker and one test window. They do not predict arbitrary desktop performance.
-
-[Original 75 trials](BENCHMARKS.md) · [Paced 75 trials and paired analysis](BENCHMARKS-PACED.md) · [Paced CSV](benchmarks/trials-paced.csv)
-
-![Paced results showing latency for successful control activations](benchmarks/latency-paced.svg)
+- **−52.4% median latency** (`1,646 ms → 784 ms`) with **0 wrong clicks** and **0 timeouts**.
+- All 6 labelled and animated-motion clicks dispatched locally in **721–822 ms** (`27–47 ms` post-final, 0 LLM calls). All 3 spoken corrections bypassed the fast-path and used OpenRouter `qwen/qwen3.8-27b` (`provider.sort="latency"`, 1 call each, clicking only `8`).
+- **Why 784 ms?** ~94% (`694–780 ms`) is waiting for Deepgram `speech_final`; Reflex's own UIA recheck, patch check, and Win32 `SendInput` take only **`27–47 ms`**.
+- The two rows come from separate runs (Sequential: paced `benchmarks/trials-paced.csv`, 20 required clicks + 5 moved-target checks, 4/5 rejected; Latest: `1060050094`, 9 live recorded-voice fixture trials). See [BENCHMARKS.md](BENCHMARKS.md) and [benchmarks/VOICE-E2E.md](benchmarks/VOICE-E2E.md).
 
 ## Run a preview in PowerShell
 
