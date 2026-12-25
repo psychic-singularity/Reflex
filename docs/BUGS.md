@@ -78,3 +78,7 @@ The former fast path depended on literal phrasing and could consume compound req
 ## Standalone app launches
 
 The panel rejected commands while focused and the planner had no launch action. Navigating Start could invalidate foreground checks. Explicit app requests now resolve locally, and the model may propose a spoken app name for a standalone launch from another focused window. Tests verify final speech, preview, panel focus and rejection of invented names. Separately, a simulated one-pixel screen change rejected a scroll. The strict non-click guard remains in place.
+
+## Single-action pipeline
+
+Whole-screen byte equality rejected keyboard and scroll actions on harmless changes such as a blinking caret. Validate keyboard control identity or the underlying scroll window and pointer instead. Regression tests cover unrelated pixels, missing and changed focus, pointer jitter, changed scroll destination, moved controls, correction, timeout recovery and single dispatch. UI Automation can still fail to expose focus. In that case keyboard input is withheld.

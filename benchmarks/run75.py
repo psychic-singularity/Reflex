@@ -6,7 +6,8 @@ import os
 from pathlib import Path
 from time import perf_counter as now
 
-from main import Agent, httpx, load_dotenv, locate
+from main import Agent, httpx, load_dotenv
+from planner import next_action
 from benchmarks.fixture import Fixture
 from benchmarks.traces import ROOT
 
@@ -14,7 +15,7 @@ MODES = ("sequential", "concurrent", "hybrid")
 CASES = {"label": ("seven", "7"), "motion": ("seven", "7"),
          "color": ("color", "blue"), "correction": ("correction", "8"),
          "moved": ("seven", "7")}
-OUT = Path("runs/paired-results.csv")
+OUT = Path("runs/single-action-results.csv")
 load_dotenv(".env")
 
 
@@ -27,10 +28,6 @@ def schedule():
 
 def read_events(clip, rep):
     events = json.loads((ROOT / f"{clip}-{rep}.json").read_text())
-    # No recorded instruction may start programs or touch the real desktop.
-    from brain import local
-    if any(local(e[1]) not in (None, ("skip",)) for e in events):
-        raise ValueError("Unexpected command in audio fixture")
     return events
 
 
@@ -44,13 +41,13 @@ async def trial(d, client, rep, scene, mode):
     candidate = False
     model = os.environ["GEMINI_MODEL"]
 
-    async def vision(text, frame, stream):
+    async def vision(text, frame):
         began = now()
         request = {"outcome":"cancelled"}
         requests.append(request)
         try:
-            result = await locate(client, model, os.environ["GEMINI_API_KEY"], text, frame, stream)
-            request["outcome"] = result[0]
+            result = await next_action(client, model, os.environ["GEMINI_API_KEY"], text, frame)
+            request["outcome"] = result.get("action", "invalid")
             return result
         except Exception as ex:
             status = getattr(getattr(ex, "response", None), "status_code", None)
@@ -61,19 +58,19 @@ async def trial(d, client, rep, scene, mode):
             request["ms"] = round((now()-began)*1000)
 
     class Probe(Agent):
-        async def plan(self, version, text, immediate):
+        async def valid(self, *args):
             nonlocal candidate
-            await super().plan(version, text, immediate)
             # Inject the same change after a coordinate exists but before validation.
             if scene == "moved" and self.action and self.action[0] == "click" and not d.moved:
                 candidate = d.buttons.get(d.at(*self.action[1:])) == expected
                 d.move()
+            return await super().valid(*args)
 
     def report(status, route, elapsed):
         reports.append((status, route, elapsed))
 
-    agent = Probe(d, vision, mode, True, report)
-    jobs = [asyncio.create_task(agent.execute())]
+    agent = Probe(d, vision, mode, True, report, clicks_only=True)
+    jobs = []
     if mode != "sequential":
         jobs.append(asyncio.create_task(agent.observe()))
     await asyncio.sleep(.12)
@@ -83,7 +80,7 @@ async def trial(d, client, rep, scene, mode):
             await asyncio.sleep(max(0, start+at-now()))
             agent.submit(text, final, start+word_end if word_end else None)
         if agent.task and agent.final:
-            await asyncio.wait_for(asyncio.shield(agent.task), 12)
+            await asyncio.wait_for(asyncio.shield(agent.task), 19)
             if agent.action:
                 await asyncio.wait_for(agent.completed.wait(), 2)
         for job in jobs:

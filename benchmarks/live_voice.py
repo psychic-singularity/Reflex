@@ -57,7 +57,7 @@ async def run():
     try:
         for h,name,word,digit in [(calc,'Calculator','seven','7'),(edge,'Edge','five','5')]:
             if not h:continue
-            d=Safe(True)
+            d=Safe()
             d.h=h
             d.title=title(h)
             if not (d.title=='Calculator' if h==calc else d.title.startswith('Reflex voice lab')):
@@ -72,7 +72,9 @@ async def run():
             await asyncio.sleep(.6)
             cmd='click '+word
             for _ in range(4):
-                d.expected=await d.accessibility.find(h,cmd,(user.GetSystemMetrics(0),user.GetSystemMetrics(1)))
+                entries = await d.accessibility.controls(h,(user.GetSystemMetrics(0),user.GetSystemMetrics(1)))
+                matches = [target for label,target in entries if label.casefold() in (word, digit)]
+                d.expected = matches[0] if len(matches) == 1 else None
                 if d.expected:break
                 await asyncio.sleep(.2)
             async def confirmed():
@@ -82,8 +84,13 @@ async def run():
                 label.config(text='Window or target unavailable. Skipping.')
                 await asyncio.sleep(2)
                 continue
-            async def disabled(*args):return ('skip',)
-            a=Agent(d,disabled,'hybrid',True)
+            async def disabled(text, labels):
+                if isinstance(labels, list):
+                    ids = [i for i, label in enumerate(labels) if label.casefold() in (word, digit)]
+                    if len(ids) == 1:
+                        return {"action":"click", "id":ids[0]}
+                return {"action":"blocked"}
+            a=Agent(d,disabled,'hybrid',True,clicks_only=True)
             final_at=None
             armed=False
             def submit(text,final,end):
@@ -104,7 +111,7 @@ async def run():
                 await asyncio.sleep(1.8)
                 armed=True
                 label.config(text=f'{name}   |   Listening — say “Click {word}” now',bg='#06754d')
-            jobs=[asyncio.create_task(x) for x in (listen(os.environ['DEEPGRAM_API_KEY'],submit),a.observe(),a.execute(),a.completed.wait(),a.stop.wait())]
+            jobs=[asyncio.create_task(x) for x in (listen(os.environ['DEEPGRAM_API_KEY'],submit),a.observe(),a.completed.wait(),a.stop.wait())]
             cue=asyncio.create_task(mic())
             try:
                 done,_=await asyncio.wait(jobs,timeout=32,return_when=asyncio.FIRST_COMPLETED)

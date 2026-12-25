@@ -1,41 +1,37 @@
+"""One cancellable decision per spoken instruction."""
 import asyncio
-import json
 from time import perf_counter as now
 
-import apps
-import browser_actions
 import httpx
-from brain import local, unchanged, normalize_command
+
+import apps
+from brain import normalize_command, unchanged
+from planner import validate
 
 
 class Agent:
-    def __init__(self, desktop, locate, mode, live, report=None, interpret=None, planner=None):
-        self.planner = planner
-        self.interpret = interpret
-        self.report = report
-        self.desktop, self.locate = desktop, locate
-        self.mode, self.live = mode, live
-        self.latest = self.task = self.frame = self.action = None
+    def __init__(self, desktop, planner, mode, live, report=None, *, clicks_only=False):
+        self.desktop, self.planner, self.mode = desktop, planner, mode
+        self.live, self.report, self.clicks_only = live, report, clicks_only
+        self.latest = self.task = self.action = None
         self.version = self.calls = 0
         self.final = self.drafted = False
-        self.target = None
-        self.route = "local"
+        self.text, self.route = "", "local"
         self.finalized = asyncio.Event()
         self.completed = asyncio.Event()
-        self.text = ""
-        self.ready = asyncio.Event()
         self.stop = asyncio.Event()
 
     async def observe(self):
         while True:
             start = now()
             self.latest = await self.desktop.capture()
-            await asyncio.sleep(max(0.001, 1/30 - (now() - start)))
+            await asyncio.sleep(max(.001, 1/30 - (now() - start)))
 
     def submit(self, text, final, end=None):
-        text = text.strip() if self.planner else normalize_command(text)
+        text = text.strip()
         if normalize_command(text).lower().rstrip(".!?") == "stop":
             self.stop.set()
+            self.finalized.set()
             return
         if not text or self.stop.is_set():
             return
@@ -47,139 +43,126 @@ class Agent:
             self.version += 1
             if self.task:
                 self.task.cancel()
-            self.ready.clear()
-            self.action = self.frame = None
-            self.text = text
-            self.window = self.desktop.focus()
-            self.task = None
-        self.final = final
-        self.end = end
+            self.task = self.action = None
+            self.text, self.window = text, self.desktop.focus()
+        self.final, self.end = final, end
         if final:
             self.finalized.set()
         if self.task is None and (final or self.mode != "sequential"):
-            self.task = asyncio.create_task(self.plan(self.version, text, final))
-        if final and self.action:
-            self.ready.set()
+            self.task = asyncio.create_task(self.run(self.version, text, self.window))
 
-    async def plan(self, version, text, immediate):
+    async def run(self, version, text, window):
+        started = now()
+        self.route = "local"
+        def current():
+            return version == self.version and not self.stop.is_set()
+
         try:
-            started = now()
-            window = self.window
-            if not immediate:
-                try:
-                    await asyncio.wait_for(self.finalized.wait(), timeout=0.15)
-                except TimeoutError:
-                    pass
-            if self.planner is not None:
-                from planner import run_task
-                if not self.final and (self.drafted or len(text.split()) < 2):
-                    await self.finalized.wait()
-                if version == self.version and not self.stop.is_set():
-                    await run_task(self, version, text)
-                return
-            action = local(text)
-            frame = target = None
-            route = "local"
-            if self.interpret and browser_actions.needs_interpretation(text, action):
-                if not self.final:
-                    await self.finalized.wait()
-                if version != self.version or self.stop.is_set():
-                    return
-                started = now()
-                route = "language"
-                self.calls += 1
-                try:
-                    action = await asyncio.wait_for(self.interpret(text), 2.8)
-                except (httpx.TimeoutException, TimeoutError):
-                    action = ("timeout",)
-            if action is None:
-                stream = self.mode != "sequential"
-                frame = self.latest if stream else None
-                if frame is None:
-                    frame = await self.desktop.capture()
-                if self.mode == "hybrid" and window and hasattr(self.desktop, "accessibility"):
-                    route = "uia"
-                    match = await self.desktop.accessibility.find(window, text, frame.size)
-                    if match is not None:
-                        if match:
-                            target = match
-                            action = ("click", *target.center)
-                        else:
-                            action = ("skip",)
-                if version != self.version or self.stop.is_set():
-                    return
-                if not window or window != self.desktop.focus():
-                    action = ("skip",)
-                if action is None and self.locate is None:
-                    action = ("skip",)
-                if action is None:
-                    route = "vision"
-                    self.calls += 1
-                    try:
-                        action = await asyncio.wait_for(self.locate(text, frame, stream), 5)
-                    except (httpx.TimeoutException, TimeoutError):
-                        action = ("timeout",)
-            if version == self.version:
-                self.frame, self.action, self.created = frame, action, started
-                self.route, self.target = route, target
-                self.plan_ms = round((now() - started) * 1000)
-                if self.final:
-                    self.ready.set()
-        except Exception as exc:
-            if self.report:
-                self.report("Plan failed", type(exc).__name__, None)
-            print("Plan failed", type(exc).__name__, getattr(getattr(exc, "response", None), "status_code", ""))
-
-    async def execute(self):
-        while True:
-            await self.ready.wait()
-            self.ready.clear()
-            version, action, window = self.version, self.action, self.window
-            valid = action[0] not in ("skip", "timeout")
-            if action[0] == "click":
-                frame = self.frame
-                target = self.target
-                if target:
-                    fresh, current = await asyncio.gather(
-                        self.desktop.accessibility.find(window, self.text, frame.size),
-                        self.desktop.capture())
-                    valid = fresh == target and self.desktop.owns_point(window, *target.center)
-                else:
-                    current = await self.desktop.capture()
-                valid = valid and unchanged(frame, current, *action[1:])
-            if version != self.version or self.stop.is_set():
-                continue
-            valid = valid and window and window == self.desktop.focus() and now()-self.created < 3
-            result = None
-            if valid and action[0] in ("open", "close", "calculate", "browser"):
-                handler = browser_actions if action[0] == "browser" else apps
-                if self.route != "language":
-                    self.route = "browser" if handler is browser_actions else "apps"
-                try:
-                    result = await handler.perform(self.desktop, action, window, self.live,
-                        lambda: version == self.version and not self.stop.is_set())
-                except Exception as error:
-                    result = "App error " + type(error).__name__
-                if version != self.version or self.stop.is_set():
-                    continue
-                valid = result.startswith(("Preview ", "Focused ", "Close requested", "Calculation sent", "Search submitted", "New tab requested"))
-            elif valid and self.live:
-                self.desktop.send(action, window)
-            if not valid and result is None:
-                if action[0] == "timeout":
-                    result = "Timed out • no action"
-                elif action[0] != "skip":
-                    result = "Target changed or expired"
-                elif self.route == "local":
-                    result = "Unsupported phrase"
-                else:
-                    result = "No safe unique target"
-            elapsed = round((now()-self.end)*1000) if self.end else None
+            result = await self.decide(text, window, current)
+        except (TimeoutError, httpx.TimeoutException):
+            self.action = ("timeout",)
+            result = "Gemini timed out"
+        except httpx.HTTPStatusError as error:
+            result = f"Gemini HTTP {error.response.status_code}"
+        except Exception as error:
+            result = "Action stopped • " + type(error).__name__
+        if current():
             self.completed.set()
+            elapsed = round((now() - (self.end or started)) * 1000)
             if self.report:
-                self.report(result or ("Sent" if self.live else "Preview"),
-                            self.route, elapsed)
-            print(json.dumps(dict(mode=self.mode, action=action[0], calls=self.calls,
-                route=self.route, plan_ms=self.plan_ms,
-                status=("sent" if self.live else "preview") if valid else "rejected",
-                target=action[1:] if action[0]=="click" else None, estimated_ms=elapsed)), flush=True)
+                self.report(result, self.route, elapsed)
+
+    async def decide(self, text, window, current):
+        d = self.desktop
+        if not window:
+            return "Focus another app before speaking"
+        launch = apps.request(normalize_command(text).lower().rstrip(".!?"))
+        panel = window == getattr(d, "panel", None)
+        if launch or panel or self.drafted or len(text.split()) < 2:
+            await self.finalized.wait()
+        elif not self.final:
+            try:
+                await asyncio.wait_for(self.finalized.wait(), .15)
+            except TimeoutError:
+                pass
+        if not current() or window != d.focus():
+            return "Focus changed"
+        if launch and not self.clicks_only:
+            result = await apps.perform(d, launch, window, self.live, current)
+            if result != "No unique Start menu match" or panel:
+                return result
+        if panel:
+            return "Focus another app before speaking"
+
+        async def ask(context):
+            if not current() or window != d.focus():
+                raise RuntimeError("Focus changed")
+            self.calls += 1
+            self.drafted = True
+            return await asyncio.wait_for(self.planner(text, context), 8)
+
+        access = getattr(d, "accessibility", None) if self.mode == "hybrid" else None
+        entries = []
+        if access:
+            frame = self.latest or await d.capture()
+            entries = await access.controls(window, frame.size)
+        # Capture the input destination before inference, even if the action is unknown.
+        context = await d.input_context(window) if self.live and not self.clicks_only else None
+        if entries:
+            self.route = "controls"
+            raw = await ask([name for name, _ in entries])
+            if raw == {"action": "image"}:
+                entries = []
+        if not entries:
+            if self.mode != "concurrent":
+                await self.finalized.wait()
+            if not current():
+                return "Cancelled"
+            self.route = "vision"
+            frame = self.latest or await d.capture()
+            raw = await ask(frame)
+        await self.finalized.wait()
+        if not current() or window != d.focus():
+            return "Focus changed"
+        action, target = validate(raw, frame.size, entries)
+        self.action = action
+        kind = action[0]
+        if kind == "blocked" or (self.clicks_only and kind != "click"):
+            return "No safe single action"
+        if kind == "open":
+            name = apps.normalize(action[1])
+            if not name or f" {name} " not in f" {apps.normalize(text)} ":
+                return "Missing spoken app name"
+            return await apps.perform(d, action, window, self.live, current)
+        if not self.live:
+            return "Preview " + kind
+        if kind in ("key", "type", "hotkey") and context[0] is None:
+            return "Cannot verify keyboard focus"
+        if kind == "scroll" and context[1] is None:
+            return "Place pointer over the focused window"
+        if not await self.valid(window, action, target, frame, context):
+            return "Target changed or expired"
+        if not current() or window != d.focus():
+            return "Focus changed"
+        d.send(action, window)
+        return "Sent " + kind
+
+    async def valid(self, window, action, target, frame, context):
+        d = self.desktop
+        if action[0] == "click":
+            if target:
+                label, original = target
+                controls = await d.accessibility.controls(window, frame.size)
+                matches = [t for name, t in controls if name.casefold() == label.casefold()]
+                if matches != [original]:
+                    return False
+            fresh = await d.capture()
+            return d.owns_point(window, *action[1:]) and unchanged(frame, fresh, *action[1:])
+        # Only the destination matters. A blinking caret or clock is harmless.
+        after = await d.input_context(window)
+        if action[0] == "scroll":
+            # Allow small pointer jitter inside the same scroll destination.
+            before, pointer = context[1], after[1]
+            return (pointer is not None and before[0] == pointer[0] and
+                    max(abs(before[1]-pointer[1]), abs(before[2]-pointer[2])) <= 8)
+        return context[0] == after[0]

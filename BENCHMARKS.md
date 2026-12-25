@@ -241,3 +241,7 @@ Live Gemini with four invented control names, no audio or real screen. First pro
 ## Standalone app launches
 
 A synthetic four-label Gemini request selected the expected ID in 1.72 s including setup. Deepgram connected and closed without audio in 1.45 s. Start menu inventory resolved Calculator, Notepad and Paint uniquely without launching them. The offline suite passed 53 tests in 5.905 s. No voice-to-launch measurement.
+
+## Single-action pipeline
+
+43 offline tests passed in 4.459 s. The comparison audit verified 75 historical pairs. Two live Gemini calls with synthetic labels and fake click dispatch selected the expected targets in 559 ms and 445 ms from final text. These checks used the click-only fixture setting and excluded real UI Automation, microphone, screen capture and desktop input. No end-to-end latency claim. New benchmark runs use runs/single-action-results.csv and runs/single-action-paced.csv.

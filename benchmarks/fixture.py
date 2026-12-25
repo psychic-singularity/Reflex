@@ -186,7 +186,7 @@ async def smoke():
             im.save('runs/'+scene+'.png')
             for _ in range(2):
                 start = time.perf_counter()
-                print(im.size, await d.accessibility.find(d.h,'click seven',im.size),time.perf_counter()-start)
+                print(im.size, len(await d.accessibility.controls(d.h,im.size)),time.perf_counter()-start)
             d.send(('click',350,165),d.h)
             print(d.hits)
     finally:

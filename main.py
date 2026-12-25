@@ -1,6 +1,6 @@
 import argparse
 import asyncio
-import browser_actions
+from ctypes import wintypes
 import ctypes
 import os
 from pathlib import Path
@@ -11,7 +11,6 @@ from dotenv import load_dotenv
 from PIL import Image
 
 from agent import Agent
-from brain import locate
 from planner import next_action
 from speech import listen
 
@@ -30,10 +29,17 @@ def grab():
 
 
 class Desktop:
-    def __init__(self, hybrid=False):
-        if hybrid:
-            from accessibility import Accessibility
-            self.accessibility = Accessibility()
+    def __init__(self):
+        from accessibility import Accessibility
+        self.accessibility = Accessibility()
+
+    async def input_context(self, window):
+        focused = await self.accessibility.focused_id()
+        point = wintypes.POINT()
+        pointer = None
+        if user.GetCursorPos(ctypes.byref(point)) and self.owns_point(window, point.x, point.y):
+            pointer = (user.WindowFromPoint(point), point.x, point.y)
+        return focused, pointer
 
     def owns_point(self, window, x, y):
         from accessibility import belongs_to
@@ -56,10 +62,7 @@ class Desktop:
         elif kind == "scroll":
             gui.scroll(value)
         elif kind == "key":
-            if value == "back":
-                gui.hotkey("alt", "left")
-            else:
-                gui.press(value)
+            gui.press(value)
         elif kind == "hotkey":
             gui.hotkey(*value)
         elif kind == "type":
@@ -79,39 +82,30 @@ async def monitor(agent):
         await asyncio.sleep(.025)
 
 
+def model_client(client):
+    model = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
+    key = os.environ["GEMINI_API_KEY"]
+    return lambda text, context: next_action(client, model, key, text, context)
+
+
 async def run(args):
     load_dotenv(Path(__file__).with_name(".env"))
     key = os.getenv("GEMINI_API_KEY")
     voice = os.getenv("DEEPGRAM_API_KEY")
     if not args.command and not voice:
         raise SystemExit("Set DEEPGRAM_API_KEY in .env or use --command")
-    if getattr(args, "planner", False) and not key:
-        raise SystemExit("Set GEMINI_API_KEY in .env to enable the planner")
     if not key:
-        print("No Gemini key. Cloud vision fallback disabled.")
+        raise SystemExit("Set GEMINI_API_KEY in .env")
     if args.live:
         import pyautogui
     print("LIVE INPUT" if args.live else "Preview only", "Focus the target within 3 seconds.")
     await asyncio.sleep(3)
     async with httpx.AsyncClient(timeout=6) as client:
-        async def interpret(text):
-            return await browser_actions.interpret(client, os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"),
-                                                   os.environ["GEMINI_API_KEY"], text)
+        def report(result, route, ms):
+            print(f"{result} • {route} • {ms} ms", flush=True)
 
-        async def vision(text, image, stream):
-            if not key:
-                return ("skip",)
-            return await locate(client, os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"),
-                                key, text, image, stream)
-
-        async def planner(goal, image, history):
-            return await next_action(client, os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"),
-                                     key, goal, image, history)
-
-        agent = Agent(Desktop(args.mode == "hybrid"), vision, args.mode, args.live,
-                      interpret=interpret if key and args.mode == "hybrid" else None,
-                      planner=planner if key and getattr(args, "planner", False) else None)
-        jobs = [asyncio.create_task(agent.execute()), asyncio.create_task(monitor(agent))]
+        agent = Agent(Desktop(), model_client(client), args.mode, args.live, report)
+        jobs = [asyncio.create_task(monitor(agent))]
         if args.mode != "sequential":
             jobs.append(asyncio.create_task(agent.observe()))
         if args.command:
@@ -120,8 +114,6 @@ async def run(args):
                 if agent.task is None:
                     return
                 await agent.task
-                if agent.action:
-                    await agent.completed.wait()
             jobs.append(asyncio.create_task(once()))
         else:
             jobs.append(asyncio.create_task(listen(voice, agent.submit)))
@@ -140,7 +132,6 @@ async def run(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=["sequential", "concurrent", "hybrid"], default="hybrid")
-    parser.add_argument("--planner", action="store_true", help="Screen-grounded multi-step tasks; requires Gemini")
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--command", help="One instruction without microphone input")
     try:

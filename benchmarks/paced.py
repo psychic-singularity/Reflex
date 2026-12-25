@@ -8,7 +8,7 @@ from benchmarks.report import audit
 from benchmarks.run75 import CASES, Fixture, httpx, os, read_events, schedule, trial
 
 BASE = Path(__file__).with_name("trials.csv")
-OUT = Path("runs/paired-paced.csv")
+OUT = Path("runs/single-action-paced.csv")
 
 
 def cooldown(row):

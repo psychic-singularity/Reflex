@@ -85,3 +85,7 @@ Replaced planner phrase checks with speculative Gemini routing over a bounded UI
 ## Standalone app launches
 
 Restored direct installed-app launch for finalized requests through the shared Start menu resolver. The panel preloads the inventory and accepts explicit launches while focused. 53 offline tests passed. Provider and inventory checks are in BENCHMARKS.md. No live microphone, window input or app launch.
+
+## Single-action pipeline
+
+Consolidated the panel and CLI into a single cancellable action. Removed repeated screenshot planning, the separate browser handler, arithmetic scripts and old click parser. Kept the Windows launcher, speculative control map, visual fallback and preview. Updated the benchmark adapters and separated new run files. 43 current tests passed, including replacement tests for the removed paths. The historical 75 pairs still audit successfully.

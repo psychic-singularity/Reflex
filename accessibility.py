@@ -4,8 +4,6 @@ import ctypes
 from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes
 from dataclasses import dataclass
-import re
-import unicodedata
 
 import comtypes
 from comtypes.client import CreateObject, GetModule
@@ -22,22 +20,8 @@ class Target:
         return (left + right) // 2, (top + bottom) // 2
 
 
-def names(text):
-    label = re.sub(r"^(click|tap|select)\s+(?:on\s+)?(?:the\s+)?", "",
-                   text.strip(), flags=re.I).rstrip(".!?")
-    # Spoken digits and their numeral forms share a Unicode character name.
-    if len(label) == 1 and label in "0123456789":
-        return label, unicodedata.name(label).removeprefix("DIGIT ").lower()
-    if label.isascii() and label.isalpha():
-        try:
-            return label, unicodedata.lookup("DIGIT " + label.upper())
-        except KeyError:
-            pass
-    return (label,)
-
-
 class Accessibility:
-    """Return a Target for one match, False to reject, or None to try vision."""
+    """Keep native objects on one worker and return only plain values."""
 
     def __init__(self):
         self.worker = ThreadPoolExecutor(max_workers=1, initializer=comtypes.CoInitialize)
@@ -68,27 +52,15 @@ class Accessibility:
             # Activation is verified independently by the foreground handle.
             return
 
-    async def search_field(self, window):
-        """Only accept a focused browser-chrome edit outside web documents."""
+    async def focused_id(self):
         def read():
             self._connect()
-            u, api = self.u, self.client
-            item = api.GetFocusedElement()
-            if item.CurrentControlType != u.UIA_EditControlTypeId or item.CurrentIsPassword:
-                return None
-            parent = item
-            for _ in range(20):
-                if not parent or parent.CurrentControlType == u.UIA_DocumentControlTypeId:
-                    return None
-                if parent.CurrentNativeWindowHandle == window:
-                    value = item.GetCurrentPropertyValue(u.UIA_ValueValuePropertyId)
-                    return tuple(item.GetRuntimeId()), str(value)
-                parent = api.ControlViewWalker.GetParentElement(parent)
-            return None
-
+            item = self.client.GetFocusedElement()
+            if item and not item.CurrentIsPassword and item.CurrentIsEnabled:
+                return tuple(item.GetRuntimeId()) or None
         try:
-            return await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(
-                self.worker, read), timeout=.65)
+            work = asyncio.get_running_loop().run_in_executor(self.worker, read)
+            return await asyncio.wait_for(work, .15)
         except Exception:
             return None
 
@@ -131,55 +103,6 @@ class Accessibility:
         except Exception as error:
             print("Control map unavailable", type(error).__name__, flush=True)
             return []
-
-    def _find(self, window, text, size):
-        self._connect()
-        api, u = self.client, self.u
-        root = api.ElementFromHandle(window)
-        # A page qualifier describes context, not the accessible name.
-        scoped = re.fullmatch(r"(click|tap|select)\s+(?:on\s+)?(.+?)\s+(?:on|in)\s+(.+)", text, re.I)
-        if scoped:
-            document = root.FindFirst(u.TreeScope_Descendants,
-                api.CreatePropertyCondition(u.UIA_ControlTypePropertyId, u.UIA_DocumentControlTypeId))
-            if not document:
-                return None
-            root = document
-            text = "click " + scoped[2]
-        conditions = [api.CreatePropertyConditionEx(u.UIA_NamePropertyId, name,
-                      u.PropertyConditionFlags_IgnoreCase) for name in names(text) if name]
-        if not conditions:
-            return False
-        query = conditions[0] if len(conditions) == 1 else api.CreateOrCondition(*conditions)
-        matches = root.FindAll(u.TreeScope_Descendants, query)
-        targets = []
-        for i in range(matches.Length):
-            item = matches.GetElement(i)
-            if item.CurrentControlType not in self.roles or item.CurrentIsOffscreen:
-                continue
-            if not item.CurrentIsEnabled or item.CurrentIsPassword:
-                return False  # Explicit rejection. None alone allows a vision fallback.
-            rect = item.CurrentBoundingRectangle
-            bounds = rect.left, rect.top, rect.right, rect.bottom
-            target = Target(tuple(item.GetRuntimeId()), bounds)
-            x, y = target.center
-            if (rect.right <= rect.left or rect.bottom <= rect.top or
-                    not (0 <= x < size[0] and 0 <= y < size[1])):
-                return False
-            targets.append(target)
-            if len(targets) > 1:
-                return False
-        return targets[0] if targets else None
-
-    async def find(self, window, text, size):
-        work = asyncio.get_running_loop().run_in_executor(self.worker, self._find,
-                                                         window, text, size)
-        try:
-            return await asyncio.wait_for(work, timeout=0.45)
-        except TimeoutError:
-            return None
-        except Exception as exc:
-            print("Accessibility unavailable", type(exc).__name__, flush=True)
-            return None
 
 
 def belongs_to(window, x, y):

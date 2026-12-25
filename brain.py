@@ -1,11 +1,8 @@
 """Pure command parsing and screenshot grounding. No desktop input here."""
 import base64
 import io
-import json
 import re
 
-from apps import request
-from browser_actions import browser_request
 from PIL import ImageChops, ImageStat
 
 PROMPT = """Locate the single visible target requested by the user on this screenshot.
@@ -18,30 +15,6 @@ a purchase, a submission, or missing. Never invent a target. User request: """
 def normalize_command(text):
     return re.sub(r"^(?:(?:can|could|would) you\s+)?(?:please\s+)?", "",
                   text.strip(), flags=re.I)
-
-
-def local(text):
-    text = normalize_command(text)
-    cmd = text.lower().strip().rstrip(".!?")
-    app = browser_request(cmd) or request(cmd)
-    if app:
-        return app
-    return direct(text)
-
-
-def direct(text):
-    cmd = text.lower().strip().rstrip(".!?")
-    if cmd in ("scroll down", "scroll up"):
-        return ("scroll", 4 if cmd.endswith("up") else -4)
-    if cmd in ("go back", "press enter", "press tab", "press escape", "press backspace"):
-        return ("key", cmd.split()[-1])
-    if cmd.startswith("type "):
-        value = text.strip()[5:]
-        if 0 < len(value) <= 200 and value.isascii() and value.isprintable():
-            return ("type", value)
-    if re.match(r"^(click|select|tap)\s+\S", cmd):
-        return None
-    return ("skip",)
 
 
 def point(data, size):
@@ -67,35 +40,3 @@ def encode(image):
     buffer = io.BytesIO()
     small.save(buffer, "JPEG", quality=85)
     return base64.b64encode(buffer.getvalue()).decode()
-
-
-async def locate(client, model, key, text, image, stream):
-    import asyncio
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:"
-    parts = [{"text": PROMPT + text}, {"inlineData": {
-        "mimeType": "image/jpeg", "data": await asyncio.to_thread(encode, image)}}]
-    body = {"contents": [{"parts": parts}], "generationConfig": {
-        "responseMimeType": "application/json", "thinkingConfig": {"thinkingLevel": "minimal"}}}
-    options = dict(headers={"x-goog-api-key": key}, json=body)
-
-    def extract(event):
-        parts = event["candidates"][0].get("content", {}).get("parts", [])
-        return "".join(p.get("text", "") for p in parts if not p.get("thought"))
-
-    if not stream:
-        response = await client.post(url + "generateContent", **options)
-        response.raise_for_status()
-        return point(json.loads(extract(response.json())), image.size)
-
-    buffer = ""
-    async with client.stream("POST", url + "streamGenerateContent?alt=sse", **options) as response:
-        response.raise_for_status()
-        async for line in response.aiter_lines():
-            if line.startswith("data:"):
-                buffer += extract(json.loads(line[5:]))
-                try:
-                    result = json.loads(buffer)
-                except json.JSONDecodeError:
-                    continue
-                return point(result, image.size)
-    return ("skip",)

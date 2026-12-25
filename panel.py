@@ -5,16 +5,14 @@ import os
 from pathlib import Path
 import tkinter as tk
 from apps import installed
-from planner import next_action
-
-from main import Agent, Desktop, httpx, listen, load_dotenv, user
+from main import Agent, Desktop, model_client, httpx, listen, load_dotenv, user
 
 load_dotenv(Path(__file__).with_name(".env"))
 
 
 class PanelDesktop(Desktop):
     def __init__(self, panel):
-        super().__init__(True)
+        super().__init__()
         self.panel = panel
 
     async def capture(self):
@@ -79,17 +77,13 @@ async def run():
         info.config(text=f"{result}  •  {route.upper()}{duration}")
 
     async with httpx.AsyncClient(timeout=6) as client:
-        async def planner(goal, image, history):
-            return await next_action(client, os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"),
-                                     os.environ["GEMINI_API_KEY"], goal, image, history)
-
         async def session():
             if not os.getenv("DEEPGRAM_API_KEY") or not os.getenv("GEMINI_API_KEY"):
                 info.config(text="Missing API key. Update .env and restart.")
                 return
             if live_input:
                 import pyautogui
-            agent = Agent(desktop, None, "hybrid", live_input, report, planner=planner)
+            agent = Agent(desktop, model_client(client), "hybrid", live_input, report)
             live_button.config(state="disabled")
             button.config(text="Pause", command=agent.stop.set)
             status.config(text="Connecting… switch to your app", fg="#ffd180")

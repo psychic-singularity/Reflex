@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from PIL import Image
 from agent import Agent
-from planner import validate, run_task
+from planner import validate
 
 
 class Desktop:
@@ -12,6 +12,8 @@ class Desktop:
     def __init__(self):
         self.image = Image.new('RGB', (100, 100))
         self.sent = []
+        self.context = (123, (1,50,50))
+    async def input_context(self, window): return self.context
     def focus(self): return self.window
     async def capture(self): return self.image.copy()
     def owns_point(self, window, x, y): return True
@@ -24,21 +26,9 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
     def setup_agent(self, planner, live=True):
         self.desktop = Desktop()
         self.reports = []
-        self.agent = Agent(self.desktop, None, 'hybrid', live,
-                           lambda *args: self.reports.append(args[0]), planner=planner)
+        self.agent = Agent(self.desktop, planner, 'hybrid', live,
+                           lambda *args: self.reports.append(args[0]))
         return self.agent
-
-    async def test_feedback_steps(self):
-        seen = []
-        async def planner(goal, image, history):
-            seen.append((image.getpixel((0, 0)), len(history)))
-            return {'action': 'type', 'text': 'hello'} if not history else {'action': 'done'}
-        a = self.setup_agent(planner)
-        a.submit('write a greeting', True)
-        await a.task
-        self.assertEqual(self.desktop.sent, [('type', 'hello')])
-        self.assertEqual(seen, [((0, 0, 0), 0), ((255, 255, 255), 1)])
-        self.assertIn('Task complete', self.reports)
 
     async def test_preview_no_input_or_second_step(self):
         async def planner(*args): return {'action': 'key', 'key': 'tab'}
@@ -88,14 +78,6 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
         await a.task
         self.assertEqual(a.calls, 1)
 
-    async def test_step_limit(self):
-        async def planner(*args): return {'action': 'wait'}
-        a = self.setup_agent(planner)
-        a.window = 1
-        a.final = True
-        await run_task(a, a.version, 'wait forever', max_steps=1)
-        self.assertIn('Task step limit reached', self.reports)
-
     async def test_invalid_response_fails_closed(self):
         async def planner(*args): return {'action': 'shell', 'text': 'anything'}
         a = self.setup_agent(planner)
@@ -122,7 +104,7 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_early_map_waits_for_final_and_reuses_decision(self):
         ready = asyncio.Event()
-        async def plan(goal, context, history):
+        async def plan(goal, context):
             self.assertEqual(context, ["Seven"])
             ready.set()
             return {"action":"click", "id":0}
@@ -137,7 +119,7 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_revised_draft_never_sent(self):
         started = asyncio.Event()
-        async def plan(goal, context, history):
+        async def plan(goal, context):
             started.set()
             return {"action":"click", "id":0} if goal == "choose seven" else {"action":"blocked"}
         a = self.mapped(plan)
@@ -160,7 +142,7 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
         self.lookup.side_effect = [self.entries * 2]
         a.submit("choose seven", True)
         await a.task
-        self.assertIn("Ambiguous control", self.reports)
+        self.assertIn("No safe single action", self.reports)
         self.assertFalse(self.desktop.sent)
 
     async def test_visual_fallback_requires_final(self):
@@ -183,18 +165,6 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
         await a.task
         self.assertEqual(self.desktop.sent, [("scroll",-4)])
         planner.assert_awaited_once()
-
-    async def test_compound_uses_fresh_screens_until_done(self):
-        planner = AsyncMock(side_effect=[
-            {"action":"image"}, {"action":"key","key":"tab"},
-            {"action":"type","text":"hello"}, {"action":"done"}])
-        a = self.mapped(planner)
-        a.submit("move to the next field and write hello", True)
-        await a.task
-        self.assertEqual(self.desktop.sent, [("key","tab"), ("type","hello")])
-        self.assertIn("Task complete", self.reports)
-        self.assertEqual(self.lookup.await_count, 1)
-        self.assertEqual(a.calls, 4)
 
     async def test_no_mapping_never_sends_early_image(self):
         planner = AsyncMock(return_value={"action":"blocked"})
@@ -249,3 +219,61 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
                 a.submit("bring up Sample", True)
                 await a.task
                 self.assertEqual(activate.await_count, int(name == "Sample"))
+
+    async def test_unrelated_pixels_do_not_stop_input(self):
+        for action in ({"action":"type","text":"Hi"}, {"action":"key","key":"tab"},
+                       {"action":"scroll","amount":-4}):
+            async def plan(*args):
+                self.desktop.image.putpixel((1, 1), (255,255,255))
+                return action
+            agent = self.mapped(plan)
+            agent.submit("one instruction", True)
+            await agent.task
+            self.assertEqual(len(self.desktop.sent), 1)
+            self.assertEqual(agent.calls, 1)
+
+    async def test_changed_destination_still_rejected(self):
+        for action, changed in (({"action":"type","text":"Hi"}, (456,(1,50,50))),
+                                ({"action":"scroll","amount":-4}, (123,(1,10,10)))):
+            async def plan(*args):
+                self.desktop.context = changed
+                return action
+            agent = self.mapped(plan)
+            agent.submit("one instruction", True)
+            await agent.task
+            self.assertFalse(self.desktop.sent)
+            self.assertIn("Target changed or expired", self.reports)
+
+    async def test_no_second_action_after_visual_input(self):
+        plan = AsyncMock(side_effect=[{"action":"image"}, {"action":"type","text":"Hi"}])
+        agent = self.mapped(plan)
+        agent.submit("write a greeting", True)
+        await agent.task
+        self.assertEqual(self.desktop.sent, [("type","Hi")])
+        self.assertEqual(agent.calls, 2)
+
+    async def test_fixture_rejects_app_launch(self):
+        agent = self.mapped(AsyncMock(return_value={"action":"open","name":"Example"}))
+        agent.clicks_only = True
+        with patch("apps.perform") as launch:
+            agent.submit("open Example", True)
+            await agent.task
+            launch.assert_not_awaited()
+
+    async def test_pointer_jitter_inside_same_window(self):
+        for handle in (1, 2):
+            async def plan(*args):
+                self.desktop.context = (123, (handle, 51, 51))
+                return {"action":"scroll","amount":-4}
+            agent = self.mapped(plan)
+            agent.submit("scroll a little", True)
+            await agent.task
+            self.assertEqual(len(self.desktop.sent), int(handle == 1))
+
+    async def test_unverifiable_keyboard_focus_fails_closed(self):
+        agent = self.mapped(AsyncMock(return_value={"action":"key","key":"enter"}))
+        self.desktop.context = (None, None)
+        agent.submit("press enter", True)
+        await agent.task
+        self.assertFalse(self.desktop.sent)
+        self.assertIn("Cannot verify keyboard focus", self.reports)
