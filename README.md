@@ -14,7 +14,7 @@ Reflex performs one spoken action at a time on Windows. It decouples screen capt
 - **−52.4% median latency** (`1,646 ms → 784 ms`) with **0 wrong clicks** and **0 timeouts**.
 - All 6 labelled and animated-motion clicks dispatched locally in **721–822 ms** (`27–47 ms` post-final, 0 LLM calls). All 3 spoken corrections bypassed the fast-path and used OpenRouter `qwen/qwen3.8-27b` (`provider.sort="latency"`, 1 call each, clicking only `8`).
 - **Why 784 ms?** ~94% (`694–780 ms`) is waiting for Deepgram `speech_final`; Reflex's own UIA recheck, patch check, and Win32 `SendInput` take only **`27–47 ms`**.
-- The two rows come from separate runs (Sequential: paced `benchmarks/trials-paced.csv`, 20 required clicks + 5 moved-target checks, 4/5 rejected; Latest: `1060050094`, 9 live recorded-voice fixture trials). See [BENCHMARKS.md](BENCHMARKS.md) and [benchmarks/VOICE-E2E.md](benchmarks/VOICE-E2E.md).
+- Tests ran **generic, app-agnostic tasks** in an isolated native fixture—not tuned to any particular app. The two rows come from separate runs (Sequential: paced `benchmarks/trials-paced.csv`, 20 required clicks + 5 moved-target checks, 4/5 rejected; Latest: `1060050094`, 9 live recorded-voice fixture trials). See [BENCHMARKS.md](BENCHMARKS.md) and [benchmarks/VOICE-E2E.md](benchmarks/VOICE-E2E.md).
 
 ## Run a preview in PowerShell
 
