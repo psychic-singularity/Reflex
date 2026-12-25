@@ -73,9 +73,8 @@ async def run():
             root.update()
             await asyncio.sleep(.025)
 
-    def report(result, route, ms):
-        duration = f"  •  {ms} ms" if ms is not None else ""
-        info.config(text=f"{result}  •  {route.upper()}{duration}")
+    def report(result, route, ms=None):
+        info.config(text=f"{result}  •  {route.upper()}")
 
     async with httpx.AsyncClient(timeout=8, limits=httpx.Limits(keepalive_expiry=120)) as client:
         async def session():

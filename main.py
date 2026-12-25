@@ -179,8 +179,8 @@ async def run(args):
         warm = asyncio.create_task(warm_planner(client))
         await asyncio.sleep(3)
         await warm
-        def report(result, route, ms):
-            print(f"{result} • {route} • {ms} ms", flush=True)
+        def report(result, route, ms=None):
+            print(f"{result} • {route}", flush=True)
 
         agent = Agent(Desktop(), None, args.mode, args.live, report,
                       local_fast=(args.mode == "hybrid"))
