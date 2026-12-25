@@ -82,3 +82,11 @@ The panel rejected commands while focused and the planner had no launch action. 
 ## Single-action pipeline
 
 Whole-screen byte equality rejected keyboard and scroll actions on harmless changes such as a blinking caret. Validate keyboard control identity or the underlying scroll window and pointer instead. Regression tests cover unrelated pixels, missing and changed focus, pointer jitter, changed scroll destination, moved controls, correction, timeout recovery and single dispatch. UI Automation can still fail to expose focus. In that case keyboard input is withheld.
+
+## Recorded voice end-to-end check
+
+End-to-end replay reproduced non-execution. The nine-trial repeat recorded two target rejections, one focus rejection, one blocked action and one harness RuntimeError. The last occurred because input was rejected outside the fixture. Follow-up hardening makes the fixture adapter report no usable foreground when another app is focused. That hardening has compiled but was not live-rerun. These results do not establish an API outage, and remaining agent interruptions are unresolved.
+
+The user subsequently reported typing during the test. The interruption count is confounded by that interaction and cannot establish unattended reliability. Successful timings are retained; no clean reliability claim is made.
+
+Hands-off rerun 1026683125 after replay fixes produced 8/9 verified clicks, zero wrong clicks and no model timeout. Successful median speech-end-to-action 1845 ms, range 1570–2743 ms. Median STT finalization 716.5 ms and post-final delay 1110.5 ms. One attempt had no usable foreground before any model request. All successes used vision. Keyboard and scrolling were not live-tested. See benchmarks/VOICE-E2E.md.

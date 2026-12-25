@@ -89,3 +89,11 @@ Restored direct installed-app launch for finalized requests through the shared S
 ## Single-action pipeline
 
 Consolidated the panel and CLI into a single cancellable action. Removed repeated screenshot planning, the separate browser handler, arithmetic scripts and old click parser. Kept the Windows launcher, speculative control map, visual fallback and preview. Updated the benchmark adapters and separated new run files. 43 current tests passed, including replacement tests for the removed paths. The historical 75 pairs still audit successfully.
+
+## Recorded voice end-to-end check
+
+At user request ran existing recordings through live Deepgram and Gemini with real global clicks on native disposable controls. Nine repeated trials produced four correct actions and five withheld actions. No wrong click verified. Median successful latency 2492.5 ms, STT finalization 710.5 ms and post-final delay 1772 ms. A three-trial diagnostic also succeeded. See benchmarks/VOICE-E2E.md for all exclusions. New live harness supports explicit Start or --recorded; it never auto-records audio in recorded mode. No production code changed.
+
+The user subsequently reported typing during the test. The interruption count is confounded by that interaction and cannot establish unattended reliability. Successful timings are retained; no clean reliability claim is made.
+
+Hands-off rerun 1026683125 after replay fixes produced 8/9 verified clicks, zero wrong clicks and no model timeout. Successful median speech-end-to-action 1845 ms, range 1570–2743 ms. Median STT finalization 716.5 ms and post-final delay 1110.5 ms. One attempt had no usable foreground before any model request. All successes used vision. Keyboard and scrolling were not live-tested. See benchmarks/VOICE-E2E.md.

@@ -245,3 +245,11 @@ A synthetic four-label Gemini request selected the expected ID in 1.72 s includi
 ## Single-action pipeline
 
 43 offline tests passed in 4.459 s. The comparison audit verified 75 historical pairs. Two live Gemini calls with synthetic labels and fake click dispatch selected the expected targets in 559 ms and 445 ms from final text. These checks used the click-only fixture setting and excluded real UI Automation, microphone, screen capture and desktop input. No end-to-end latency claim. New benchmark runs use runs/single-action-results.csv and runs/single-action-paced.csv.
+
+## Recorded voice end-to-end check
+
+See benchmarks/VOICE-E2E.md for the nine-trial recorded-voice diagnostic. Four correct clicks, five no-actions. Successful speech-end median 2492.5 ms. No API timeout in this repeat run. Focus and fixture isolation issues prevent treating this as a clean accuracy benchmark.
+
+The user subsequently reported typing during the test. The interruption count is confounded by that interaction and cannot establish unattended reliability. Successful timings are retained; no clean reliability claim is made.
+
+Hands-off rerun 1026683125 after replay fixes produced 8/9 verified clicks, zero wrong clicks and no model timeout. Successful median speech-end-to-action 1845 ms, range 1570–2743 ms. Median STT finalization 716.5 ms and post-final delay 1110.5 ms. One attempt had no usable foreground before any model request. All successes used vision. Keyboard and scrolling were not live-tested. See benchmarks/VOICE-E2E.md.
